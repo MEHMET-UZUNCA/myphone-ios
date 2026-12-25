@@ -72,8 +72,8 @@ final class ThemeManager: ObservableObject {
 	
 	static let orange = Theme(
 		name: "orange",
-		main100: Color(hex: "#FFEACB"),
-		main500: Color(hex: "#FF5E00")
+		main100: Color(hex: "#D6E6FB"),
+		main500: Color(hex: "#1260CC")
 	)
 	
 	static let yellow = Theme(

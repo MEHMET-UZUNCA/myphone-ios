@@ -26,6 +26,20 @@ class LinphoneUtils: NSObject {
 	static let RECORDING_MKV_FILE_EXTENSION = ".mkv"
 	static let RECORDING_SMFF_FILE_EXTENSION = ".smff"
 	
+	/// Domain of the registered account
+	static var pbxDomain = "sip.rockshotel.com"
+	
+	/// People know extensions ("301"), not SIP addresses. Those of other companies are displayed entirely.
+	static func extensionOrAddress(_ sipUri: String) -> String {
+		var address = sipUri
+		for scheme in ["sips:", "sip:"] where address.hasPrefix(scheme) {
+			address = String(address.dropFirst(scheme.count))
+		}
+		let parts = address.split(separator: "@", maxSplits: 1).map(String.init)
+		guard parts.count == 2, let domain = parts[1].split(whereSeparator: { ":;>".contains($0) }).first else { return address }
+		return domain == pbxDomain ? parts[0] : address
+	}
+	
 	public class func isChatRoomAGroup(chatRoom: ChatRoom) -> Bool {
 		let oneToOne = chatRoom.hasCapability(mask: ChatRoom.Capabilities.OneToOne.rawValue)
 		let conference = chatRoom.hasCapability(mask: ChatRoom.Capabilities.Conference.rawValue)

@@ -162,6 +162,9 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	
 	/// Must be called when an account is registered
 	func onAccountRegistered(core: Core, account: Account) {
+		if let domain = account.params?.identityAddress?.domain {
+			LinphoneUtils.pbxDomain = domain
+		}
 		sendToken(core: core)
 		
 		let parameters = account.params?.contactUriParameters ?? ""

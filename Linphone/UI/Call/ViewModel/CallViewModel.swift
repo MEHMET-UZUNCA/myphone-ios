@@ -365,7 +365,7 @@ class CallViewModel: ObservableObject {
 				
 				remoteAddressTmp!.clean()
 				
-				let remoteAddressCleanedStringTmp = remoteAddressTmp != nil ? String(remoteAddressTmp!.asStringUriOnly().dropFirst(4)) : ""
+				let remoteAddressCleanedStringTmp = remoteAddressTmp != nil ? LinphoneUtils.extensionOrAddress(remoteAddressTmp!.asStringUriOnly()) : ""
 				
 				if self.currentCall?.conference != nil {
 					displayNameTmp = self.currentCall?.conference?.subject ?? ""

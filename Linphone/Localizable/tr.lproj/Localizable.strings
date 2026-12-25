@@ -182,7 +182,7 @@
 "contact_details_add_to_favourites" = "Favorilere ekle";
 "contact_details_delete" = "Sil";
 "contact_details_edit" = "Düzenle";
-"contact_details_numbers_and_addresses_title" = "Telefon numaraları ve SIP adresleri";
+"contact_details_numbers_and_addresses_title" = "Numaralar";
 "contact_details_remove_from_favourites" = "Favorilerden kaldır";
 "contact_details_share" = "Paylaş";
 "contact_details_trust_title" = "Güven";
@@ -655,3 +655,4 @@
 "company_directory_sync_error_toast" = "Şirket rehberi güncellenemedi";
 "pbx_address" = "Santral adresi";
 "website_source_code_url" = "https://github.com/MEHMET-UZUNCA/myphone-ios";
+"extension_number" = "Dahili";

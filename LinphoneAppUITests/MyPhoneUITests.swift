@@ -113,16 +113,18 @@ final class MyPhoneUITests: XCTestCase {
 		XCTAssertTrue(any("Güvenlik").exists)
 		shot("05-casino")
 		
-		let call = app.staticTexts["Ara"].firstMatch
-		tap(any("Mehmet Şahin"), "kisi") { call.waitForExistence(timeout: 8) }
-		shot("06-kisi")
-		
+		// One tap is enough to call from the directory
+		let call = app.buttons.matching(NSPredicate(format: "identifier == 'call_contact' AND label CONTAINS %@", "Mehmet Şahin")).firstMatch
 		let hangUp = app.buttons["call_hang_up"]
 		tap(call, "ara") { hangUp.waitForExistence(timeout: 15) }
 		acceptSystemAlerts()
 		sleep(3)
 		shot("07-giden-arama")
+		XCTAssertTrue(app.staticTexts["301"].exists, "extension is displayed")
 		tap(hangUp, "kapat") { hangUp.waitForNonExistence(timeout: 8) }
+		app.staticTexts["Mehmet Şahin"].firstMatch.tap()
+		XCTAssertTrue(app.staticTexts["Dahili:"].waitForExistence(timeout: 4), "contact is displayed, with its extension")
+		shot("06-kisi")
 		
 		// Fake PBX calls back 6 seconds later, for 12 seconds. The ringing screen is CallKit's, which simulators don't show:
 		// the workflow checks that the app was ringing, and here it has to be a missed call

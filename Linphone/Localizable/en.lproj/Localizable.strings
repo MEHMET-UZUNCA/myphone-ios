@@ -182,7 +182,7 @@
 "contact_details_add_to_favourites" = "Add to favourites";
 "contact_details_delete" = "Delete";
 "contact_details_edit" = "Edit";
-"contact_details_numbers_and_addresses_title" = "Phone numbers &amp; SIP addresses";
+"contact_details_numbers_and_addresses_title" = "Numbers";
 "contact_details_remove_from_favourites" = "Remove from favourites";
 "contact_details_share" = "Share";
 "contact_details_trust_title" = "Trust";
@@ -655,3 +655,4 @@
 "company_directory_sync_error_toast" = "Company directory could not be updated";
 "pbx_address" = "PBX address";
 "website_source_code_url" = "https://github.com/MEHMET-UZUNCA/myphone-ios";
+"extension_number" = "Extension";

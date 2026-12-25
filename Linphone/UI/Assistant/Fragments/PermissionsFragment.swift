@@ -79,6 +79,7 @@ struct PermissionsFragment: View {
 			Text(String(format: String(localized: "assistant_permissions_subtitle"), Bundle.main.displayName))
 				.default_text_style(styleSize: 15)
 				.multilineTextAlignment(.center)
+				.padding(.horizontal, 20)
 			
 			Spacer()
 			

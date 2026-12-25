@@ -41,6 +41,7 @@ struct ContactsListFragment: View {
 				contactAvatarModel: contactAvatarModel,
 				previous: index > 0 ? contacts[index - 1] : nil,
 				showDepartments: showDepartments,
+				showCallButton: useCompanyFilter,
 				showingSheet: $showingSheet,
 				startCallFunc: startCallFunc
 			)
@@ -57,6 +58,7 @@ struct ContactRow: View {
 	
 	let previous: ContactAvatarModel?
 	let showDepartments: Bool
+	let showCallButton: Bool
 	
 	@Binding var showingSheet: Bool
 	
@@ -71,6 +73,26 @@ struct ContactRow: View {
 		if showDepartments { return "" }
 		if let previous, firstLetter(previous.name) == letter { return "" }
 		return letter
+	}
+	
+	/// Calls at once when there is only one number, displays the contact to choose one otherwise
+	private func callContact() {
+		if contactAvatarModel.addresses.count + contactAvatarModel.phoneNumbersWithLabel.count != 1 {
+			withAnimation {
+				SharedMainViewModel.shared.displayedFriend = contactAvatarModel
+			}
+			return
+		}
+		let sipAddress = contactAvatarModel.addresses.first
+		let phoneNumber = contactAvatarModel.phoneNumbersWithLabel.first?.phoneNumber
+		CoreContext.shared.doOnCoreQueue { core in
+			let address = sipAddress != nil
+				? try? Factory.Instance.createAddress(addr: sipAddress!)
+				: core.interpretUrl(url: phoneNumber ?? "", applyInternationalPrefix: LinphoneUtils.applyInternationalPrefix(core: core))
+			if let address {
+				TelecomManager.shared.doCallOrJoinConf(address: address)
+			}
+		}
 	}
 	
 	var body: some View {
@@ -101,6 +123,22 @@ struct ContactRow: View {
 							.lineLimit(1)
 							.frame(maxWidth: .infinity, alignment: .leading)
 					}
+				}
+				
+				if showCallButton {
+					Button {
+						callContact()
+					} label: {
+						Image("phone")
+							.renderingMode(.template)
+							.resizable()
+							.foregroundStyle(Color.orangeMain500)
+							.frame(width: 24, height: 24)
+							.padding(12)
+							.contentShape(Rectangle())
+					}
+					.accessibilityIdentifier("call_contact")
+					.accessibilityLabel(Text(String(localized: "contact_call_action") + " " + contactAvatarModel.name))
 				}
 			}
 			.frame(height: 50)
