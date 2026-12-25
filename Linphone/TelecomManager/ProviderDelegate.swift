@@ -183,7 +183,13 @@ class ProviderDelegate: NSObject {
 // MARK: - CXProviderDelegate
 extension ProviderDelegate: CXProviderDelegate {
 	func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-		
+#if DEBUG && targetEnvironment(simulator)
+		// Simulators have no screen for incoming calls & decline all of them at once
+		if PushCallManager.isTesting && !PushCallManager.shared.isDoneByTest(action) {
+			action.fulfill()
+			return
+		}
+#endif
 		let uuid = action.callUUID
 		let callId = callInfos[uuid]?.callId
 		PushCallManager.shared.onEnded(uuid: uuid)

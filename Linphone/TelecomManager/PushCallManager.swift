@@ -16,6 +16,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import AVFoundation
 import CallKit
 import Foundation
 import PushKit
@@ -339,6 +340,11 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	/// Simulators don't have VoIP pushes & CallKit has no screen there: ci/test_push.sh sends an usual background push instead,
 	/// which also says what the user does. Everything else is the same as on a real phone.
 	static var isTesting = false
+	private var testAction: UUID?
+	
+	func isDoneByTest(_ action: CXAction) -> Bool {
+		action.uuid == testAction
+	}
 	
 	func onTestPush(_ payload: [AnyHashable: Any]) {
 		guard let data = payload["myphone"] as? [String: Any], let action = data["test"] as? String else { return }
@@ -352,13 +358,20 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 			guard let id = data["id"] as? String, let uuid = self.lock.withLock({ self.pendingCalls[id]?.uuid }) else { return }
 			let delay = (data["after"] as? Double) ?? 3
 			DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-				let callAction: CXCallAction
-				switch action {
-				case "answer": callAction = CXAnswerCallAction(call: uuid)
-				case "decline": callAction = CXEndCallAction(call: uuid)
-				default: return
+				// What CallKit does when user touches its buttons
+				let delegate: ProviderDelegate = TelecomManager.shared.providerDelegate
+				Log.info("\(PushCallManager.TAG) [Test] User: \(action) [\(id)]")
+				if action == "answer" {
+					delegate.provider(delegate.provider, perform: CXAnswerCallAction(call: uuid))
+					DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+						try? AVAudioSession.sharedInstance().setActive(true)
+						delegate.provider(delegate.provider, didActivate: AVAudioSession.sharedInstance())
+					}
+				} else if action == "decline" {
+					let end = CXEndCallAction(call: uuid)
+					self.testAction = end.uuid
+					delegate.provider(delegate.provider, perform: end)
 				}
-				TelecomManager.shared.requestTransaction(CXTransaction(action: callAction), action: "[Test] \(action)")
 			}
 		}
 	}
