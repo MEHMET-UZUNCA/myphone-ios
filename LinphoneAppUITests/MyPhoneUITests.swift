@@ -9,6 +9,11 @@ final class MyPhoneUITests: XCTestCase {
 		continueAfterFailure = false
 	}
 	
+	override func record(_ issue: XCTIssue) {
+		shot("99-hata")
+		super.record(issue)
+	}
+	
 	private func shot(_ name: String) {
 		let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
 		attachment.name = name

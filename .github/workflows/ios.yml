@@ -56,6 +56,7 @@ jobs:
           [ -d result.xcresult ] && xcrun xcresulttool export attachments --path result.xcresult --output-path out/screens || true
           cp build.log pbx.log out/ 2>/dev/null || true
           cat pbx.log || true
+          [ -d result.xcresult ] && xcrun xcresulttool get test-results summary --path result.xcresult | grep -A3 failureText || true
           # Small copies in the log, readable where the artifact can't be downloaded. Only contains fake test data.
           python3 - <<'PY'
           import base64, json, os, subprocess

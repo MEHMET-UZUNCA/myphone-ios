@@ -153,6 +153,7 @@ final class MagicSearchSingleton: ObservableObject {
 				contactAvatarModel.removeFriendDelegate()
 			}
                 
+                self.contactsManager.updateCompanies(core: core)
                 self.updateContacts(sortedLastSearch: sortedLastSearch, lastSearchSuggestions: lastSearchSuggestions, addedAvatarListModel: addedAvatarListModel)
 		})
 		
@@ -215,9 +216,6 @@ final class MagicSearchSingleton: ObservableObject {
             
             self.contactsManager.avatarListModel.removeAll()
             self.contactsManager.avatarListModel += addedAvatarListModel
-            if self.currentFilter.isEmpty {
-                self.contactsManager.updateCompanies(from: addedAvatarListModel)
-            }
 
             // Cancel previous debounce task
             self.contactLoadedDebounceWorkItem?.cancel()

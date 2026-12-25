@@ -64,11 +64,19 @@ final class ContactsManager: ObservableObject {
 		}.map { $0.element }
 	}
 	
-	func updateCompanies(from contacts: [ContactAvatarModel]) {
-		let names = Set(contacts.map { $0.company }.filter { !$0.isEmpty })
-		companies = names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-		if companies.isEmpty || (selectedCompany?.isEmpty == false && !names.contains(selectedCompany!)) {
-			selectedCompany = nil
+	/// Must be called from the core queue. Doesn't rely on search results: they can be incomplete while contacts
+	/// are being reloaded, which would reset the company selected by the user.
+	func updateCompanies(core: Core) {
+		let friends = core.getFriendListByName(name: CompanyDirectory.friendListName)?.friends ?? []
+		let names = Set(friends.compactMap { $0.organization }.filter { !$0.isEmpty })
+		let sorted = names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+		DispatchQueue.main.async {
+			if self.companies != sorted {
+				self.companies = sorted
+			}
+			if let company = self.selectedCompany, sorted.isEmpty || (!company.isEmpty && !names.contains(company)) {
+				self.selectedCompany = nil
+			}
 		}
 	}
 	
