@@ -40,9 +40,19 @@ class AccountLoginViewModel: ObservableObject {
 	
 	private var mCoreDelegate: CoreDelegate!
 	
-	init() {}
+	// Login screen is created again if the login fails, everything but the password is kept
+	private static var currentAttempt: (username: String, domain: String, transportType: String)?
+	
+	init() {
+		if let attempt = AccountLoginViewModel.currentAttempt {
+			username = attempt.username
+			domain = attempt.domain
+			transportType = attempt.transportType
+		}
+	}
 	
 	func login() {
+		AccountLoginViewModel.currentAttempt = (username, domain, transportType)
 		coreContext.doOnCoreQueue { core in
 			guard self.coreContext.networkStatusIsConnected else {
 				DispatchQueue.main.async {
@@ -180,6 +190,9 @@ class AccountLoginViewModel: ObservableObject {
 					
 					switch state {
 						case .Ok:
+							DispatchQueue.main.async {
+								AccountLoginViewModel.currentAttempt = nil
+							}
 							core.removeDelegate(delegate: self.mCoreDelegate)
 					case .Failed:  // If registration failed, remove account from core
 						if let authInfo = account.findAuthInfo() {

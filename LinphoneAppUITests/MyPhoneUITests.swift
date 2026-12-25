@@ -83,6 +83,7 @@ final class MyPhoneUITests: XCTestCase {
 		sleep(6)
 		shot("02-yanlis-sifre")
 		XCTAssertTrue(username.exists, "still on login screen")
+		XCTAssertEqual(username.value as? String, "201", "user name is kept")
 		XCTAssertFalse(any("Ayşe Yılmaz").exists)
 		focus(password, "sifre-2")
 		password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "test-only")
