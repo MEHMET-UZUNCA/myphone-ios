@@ -649,6 +649,8 @@
 "company_directory_filter_all" = "All";
 "company_directory_filter_phone" = "Phone contacts";
 "company_directory_department" = "Department";
+"history_today" = "Today";
+"history_yesterday" = "Yesterday";
 "company_directory_no_department" = "Other";
 "company_directory_sync_error_toast" = "Company directory could not be updated";
 "pbx_address" = "PBX address";

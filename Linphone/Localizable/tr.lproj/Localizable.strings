@@ -649,6 +649,8 @@
 "company_directory_filter_all" = "Tümü";
 "company_directory_filter_phone" = "Telefon rehberi";
 "company_directory_department" = "Departman";
+"history_today" = "Bugün";
+"history_yesterday" = "Dün";
 "company_directory_no_department" = "Diğer";
 "company_directory_sync_error_toast" = "Şirket rehberi güncellenemedi";
 "pbx_address" = "Santral adresi";
