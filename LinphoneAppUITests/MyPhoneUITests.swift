@@ -31,6 +31,18 @@ final class MyPhoneUITests: XCTestCase {
 		}
 	}
 	
+	/// iOS 26 offers to save the password, its window covers the login screen
+	private func refuseToSavePassword() {
+		let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+		for _ in 0..<5 {
+			for owner in [app, springboard] {
+				let button = owner.buttons["Not Now"].firstMatch
+				if button.exists { button.tap(); sleep(1); return }
+			}
+			sleep(1)
+		}
+	}
+	
 	private func any(_ text: String) -> XCUIElement {
 		app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
 	}
@@ -79,6 +91,7 @@ final class MyPhoneUITests: XCTestCase {
 		// Login has to work after a wrong password
 		password.typeText("wrong")
 		app.buttons["login_button"].tap()
+		refuseToSavePassword()
 		acceptSystemAlerts()
 		sleep(6)
 		shot("02-yanlis-sifre")
@@ -88,6 +101,7 @@ final class MyPhoneUITests: XCTestCase {
 		focus(password, "sifre-2")
 		password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "test-only")
 		app.buttons["login_button"].tap()
+		refuseToSavePassword()
 		acceptSystemAlerts()
 		
 		XCTAssertFalse(any("Ayşe Yılmaz").exists && username.exists)
