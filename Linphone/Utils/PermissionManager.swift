@@ -43,7 +43,6 @@ class PermissionManager: ObservableObject {
 			
 			dispatchGroup.enter()
 			self.microphoneRequestPermission()
-			self.photoLibraryRequestPermission()
 			self.cameraRequestPermission()
 			self.contactsRequestPermission(group: dispatchGroup)
 			
@@ -130,7 +129,6 @@ class PermissionManager: ObservableObject {
 	func havePermissionsAlreadyBeenRequested() {
 		let cameraStatus = AVCaptureDevice.authorizationStatus(for: .video)
 		let micStatus = AVAudioSession.sharedInstance().recordPermission
-		let photoStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
 		let contactsStatus = CNContactStore.authorizationStatus(for: .contacts)
 		
 		let notifGroup = DispatchGroup()
@@ -145,7 +143,6 @@ class PermissionManager: ObservableObject {
 		notifGroup.notify(queue: .main) {
 			let allAlreadyRequested = cameraStatus != .notDetermined &&
 									  micStatus != .undetermined &&
-									  photoStatus != .notDetermined &&
 									  contactsStatus != .notDetermined &&
 									  notifStatus != .notDetermined
 			

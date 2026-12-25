@@ -51,12 +51,18 @@ def sip(port=1453):
                                'From: "Resepsiyon" <sip:210@127.0.0.1>;tag=back', f"To: <sip:{USER}@sip.rockshotel.com>", "Call-ID: back-1", "CSeq: 1 INVITE",
                                f"Contact: <sip:127.0.0.1:{port}>", "Content-Type: application/sdp", f"Content-Length: {len(body)}", "", body]).encode(), target)
         print("SIP calling back", flush=True)
+        threading.Timer(12, lambda: s.sendto("\r\n".join([
+            f"CANCEL {uri} SIP/2.0", f"Via: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKback;rport", "Max-Forwards: 70",
+            'From: "Resepsiyon" <sip:210@127.0.0.1>;tag=back', f"To: <sip:{USER}@sip.rockshotel.com>", "Call-ID: back-1", "CSeq: 1 CANCEL",
+            "Content-Length: 0", "", ""]).encode(), target)).start()
 
     while True:
         data, addr = s.recvfrom(65535)
         text = data.decode("utf-8", "replace")
         first = text.split("\r\n", 1)[0]
         method = first.split(" ")[0]
+        if method.startswith("SIP/") and "back-1" in text and "CANCEL" in text:
+            continue
         if method.startswith("SIP/") and "back-1" in text:
             print("SIP call back <-", first, flush=True)
             if not first.startswith("SIP/2.0 1"):

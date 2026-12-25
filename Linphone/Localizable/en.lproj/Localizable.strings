@@ -648,6 +648,7 @@
 "early_push_missed_call_body" = "You received a call while your device was locked.";
 "company_directory_filter_all" = "All";
 "company_directory_filter_phone" = "Phone contacts";
+"company_directory_department" = "Department";
 "company_directory_no_department" = "Other";
 "company_directory_sync_error_toast" = "Company directory could not be updated";
 "pbx_address" = "PBX address";

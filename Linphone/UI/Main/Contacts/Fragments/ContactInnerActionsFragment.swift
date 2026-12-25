@@ -207,7 +207,7 @@ struct ContactInnerActionsFragment: View {
 				}
 				
 				if !contactAvatarModel.jobTitle.isEmpty {
-					Text(.init(String(format:"**%@ :** %@", String(localized: "contact_editor_job_title"), contactAvatarModel.jobTitle)))
+					Text(.init(String(format:"**%@ :** %@", String(localized: contactAvatarModel.department.isEmpty ? "contact_editor_job_title" : "company_directory_department"), contactAvatarModel.jobTitle)))
 						.default_text_style(styleSize: 14)
 						.padding(.top, !contactAvatarModel.organization.isEmpty ? 0 : 15)
 						.padding(.bottom, 15)
@@ -223,6 +223,8 @@ struct ContactInnerActionsFragment: View {
 			.transition(.move(edge: .top))
 		}
 		
+		// Trust is about end-to-end encryption, not available with the PBX
+		if !contactsListViewModel.devices.isEmpty {
 		HStack(alignment: .center) {
 			Button {
 				isShowTrustLevelPopup = true
@@ -387,6 +389,7 @@ struct ContactInnerActionsFragment: View {
 			.padding(.horizontal)
 			.zIndex(-2)
 			.transition(.move(edge: .top))
+		}
 		}
 		
 		if sharedMainViewModel.displayedFriendExistingChatRoom != nil {

@@ -82,11 +82,17 @@ final class MyPhoneUITests: XCTestCase {
 		hangUp.tap()
 		XCTAssertTrue(hangUp.waitForNonExistence(timeout: 5), "call is over")
 		
-		// Fake PBX calls back 6 seconds later. It can't be answered here: that's done with CallKit, missing on simulators
-		XCTAssertTrue(hangUp.waitForExistence(timeout: 30), "incoming call")
+		// Fake PBX calls back 6 seconds later, for 12 seconds. The ringing screen is CallKit's, which simulators don't show:
+		// the workflow checks that the app was ringing, and here it has to be a missed call
+		sleep(12)
 		shot("08-gelen-arama")
-		hangUp.tap()
-		sleep(3)
-		shot("09-son")
+		sleep(12)
+		app.terminate()
+		app.launch()
+		XCTAssertTrue(any("Aramalar").waitForExistence(timeout: 20))
+		any("Aramalar").tap()
+		XCTAssertTrue(any("Ayşe Yılmaz").waitForExistence(timeout: 10), "missed call, with the name from the directory")
+		XCTAssertTrue(any("Mehmet Şahin").exists, "outgoing call")
+		shot("09-aramalar")
 	}
 }
