@@ -93,6 +93,7 @@ struct BottomSheetContent: View {
                     .frame(width: buttonSize == 60 ? 90 : 70, height: buttonSize)
                     .background(Color.redDanger500)
                     .cornerRadius(40)
+                    .accessibilityIdentifier("call_hang_up")
                     
                     Spacer()
                     
