@@ -133,7 +133,11 @@ struct ContactInnerActionsFragment: View {
 						HStack {
 							HStack {
 								VStack {
-									if !entry.label.isEmpty {
+									if contactAvatarModel.isFromCompanyDirectory {
+										Text("GSM:")
+											.default_text_style_700(styleSize: 14)
+											.frame(maxWidth: .infinity, alignment: .leading)
+									} else if !entry.label.isEmpty {
 										Text(String(localized: "phone_number") + " (\(entry.label)):")
 											.default_text_style_700(styleSize: 14)
 											.frame(maxWidth: .infinity, alignment: .leading)
@@ -196,7 +200,7 @@ struct ContactInnerActionsFragment: View {
 		}
 		
 		
-		if !contactAvatarModel.organization.isEmpty || !contactAvatarModel.jobTitle.isEmpty {
+		if !contactAvatarModel.organization.isEmpty || !contactAvatarModel.jobTitle.isEmpty || !contactAvatarModel.email.isEmpty {
 			VStack {
 				if !contactAvatarModel.organization.isEmpty {
 					Text(.init(String(format:"**%@ :** %@", String(localized: "contact_editor_company"), contactAvatarModel.organization)))
@@ -213,6 +217,24 @@ struct ContactInnerActionsFragment: View {
 						.padding(.bottom, 15)
 						.padding(.horizontal, 20)
 						.frame(maxWidth: .infinity, alignment: .leading)
+				}
+				
+				if !contactAvatarModel.email.isEmpty {
+					Button {
+						var components = URLComponents()
+						components.scheme = "mailto"
+						components.path = contactAvatarModel.email
+						if let url = components.url {
+							UIApplication.shared.open(url)
+						}
+					} label: {
+						Text(contactAvatarModel.email)
+							.default_text_style_orange_600(styleSize: 14)
+							.padding(.top, contactAvatarModel.organization.isEmpty && contactAvatarModel.jobTitle.isEmpty ? 15 : 0)
+							.padding(.bottom, 15)
+							.padding(.horizontal, 20)
+							.frame(maxWidth: .infinity, alignment: .leading)
+					}
 				}
 			}
 			.background(.white)

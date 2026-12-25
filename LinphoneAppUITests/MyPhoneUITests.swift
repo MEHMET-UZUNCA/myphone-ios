@@ -108,6 +108,15 @@ final class MyPhoneUITests: XCTestCase {
 		XCTAssertTrue(any("Ayşe Yılmaz").waitForExistence(timeout: 40), "company directory")
 		shot("04-rehber")
 		
+		sleep(3)
+		shot("04-resim")
+		app.staticTexts["Ayşe Yılmaz"].firstMatch.tap()
+		XCTAssertTrue(app.staticTexts["GSM:"].waitForExistence(timeout: 5), "cell phone")
+		XCTAssertTrue(app.staticTexts["+90 532 000 00 10"].exists)
+		XCTAssertTrue(any("ayse@example.com").exists, "email")
+		shot("04-kisi-resimli")
+		app.descendants(matching: .any)["contact_back"].firstMatch.tap()
+		
 		tap(app.buttons["Casino"], "casino") { any("Ayşe Yılmaz").waitForNonExistence(timeout: 8) }
 		XCTAssertTrue(any("Mehmet Şahin").waitForExistence(timeout: 5))
 		XCTAssertTrue(any("Güvenlik").exists)
@@ -120,7 +129,7 @@ final class MyPhoneUITests: XCTestCase {
 		acceptSystemAlerts()
 		sleep(3)
 		shot("07-giden-arama")
-		XCTAssertTrue(app.staticTexts["301"].exists, "extension is displayed")
+		XCTAssertTrue(app.staticTexts["301 · Casino · Kasa"].exists, "extension, company & department are displayed")
 		tap(hangUp, "kapat") { hangUp.waitForNonExistence(timeout: 8) }
 		app.staticTexts["Mehmet Şahin"].firstMatch.tap()
 		XCTAssertTrue(app.staticTexts["Dahili:"].waitForExistence(timeout: 4), "contact is displayed, with its extension")

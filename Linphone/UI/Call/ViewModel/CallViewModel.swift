@@ -365,12 +365,17 @@ class CallViewModel: ObservableObject {
 				
 				remoteAddressTmp!.clean()
 				
-				let remoteAddressCleanedStringTmp = remoteAddressTmp != nil ? LinphoneUtils.extensionOrAddress(remoteAddressTmp!.asStringUriOnly()) : ""
+				var remoteAddressCleanedStringTmp = remoteAddressTmp != nil ? LinphoneUtils.extensionOrAddress(remoteAddressTmp!.asStringUriOnly()) : ""
 				
 				if self.currentCall?.conference != nil {
 					displayNameTmp = self.currentCall?.conference?.subject ?? ""
 				} else if self.currentCall?.remoteAddress != nil {
 					let friend = ContactsManager.shared.getFriendWithAddress(address: self.currentCall!.remoteAddress)
+					if let friend, friend.friendList?.displayName == CompanyDirectory.friendListName {
+						// "301 · Casino · Kasa"
+						remoteAddressCleanedStringTmp = [remoteAddressCleanedStringTmp, friend.organization ?? "", friend.jobTitle ?? ""]
+							.filter { !$0.isEmpty }.joined(separator: " · ")
+					}
 					if friend != nil && friend!.address != nil && friend!.address!.displayName != nil {
 						displayNameTmp = friend!.address!.displayName!
 					}  else if friend != nil && friend?.name != nil {

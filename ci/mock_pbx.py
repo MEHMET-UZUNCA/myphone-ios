@@ -9,6 +9,8 @@ CONTACTS = [
     ("211", "Çağrı Demir", "Otel", "Resepsiyon"), ("220", "Fatma Kaya", "Otel", "Kat Hizmetleri"),
     ("301", "Mehmet Şahin", "Casino", "Kasa"), ("302", "İpek Aydın", "Casino", "Kasa"), ("310", "Umut Çelik", "Casino", "Güvenlik"),
 ]
+PHOTO = open(__file__.replace("mock_pbx.py", "photo.jpg"), "rb").read()
+MORE = {"210": {"mobile": "+90 532 000 00 10", "email": "ayse@example.com", "photo": hashlib.md5(PHOTO).hexdigest()[:12]}}
 
 
 def print(*args, flush=True):
@@ -23,16 +25,20 @@ md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
 class Directory(BaseHTTPRequestHandler):
     def do_GET(self):
         ext, ts = self.headers.get("X-MyPhone-Extension", ""), self.headers.get("X-MyPhone-Time", "0")
-        good = hmac.new(PASSWORD.encode(), f"{ext}:{ts}".encode(), hashlib.sha256).hexdigest()
+        page, _, number = self.path.partition("?number=")
+        message = f"photo:{ext}:{ts}:{number}" if number else f"{ext}:{ts}"
+        good = hmac.new(PASSWORD.encode(), message.encode(), hashlib.sha256).hexdigest()
         ok = ext == USER and abs(time.time() - int(ts)) < 300 and hmac.compare_digest(good, self.headers.get("X-MyPhone-Signature", ""))
-        ok = ok and self.path == "/myphone/directory.php"
-        body = json.dumps({"contacts": [dict(zip(("extension", "name", "company", "department"), c)) for c in CONTACTS]} if ok else {}).encode()
+        ok = ok and page == "/myphone/" + ("photo.php" if number else "directory.php") and number in ("", "210")
+        body = json.dumps({"contacts": [{**dict(zip(("extension", "name", "company", "department"), c)), "mobile": "", "email": "", "photo": "", **MORE.get(c[0], {})} for c in CONTACTS]} if ok else {}).encode()
+        if ok and number:
+            body = PHOTO
         self.send_response(200 if ok else 403)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "image/jpeg" if ok and number else "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
-        print("DIRECTORY", "OK" if ok else "REFUSED", flush=True)
+        print("PHOTO" if number else "DIRECTORY", "OK" if ok else "REFUSED", flush=True)
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()

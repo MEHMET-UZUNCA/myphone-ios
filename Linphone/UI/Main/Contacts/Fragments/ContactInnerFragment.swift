@@ -72,6 +72,7 @@ struct ContactInnerFragment: View {
 									.padding(.all, 10)
 									.padding(.top, 2)
 									.padding(.leading, -10)
+									.accessibilityIdentifier("contact_back")
 									.onTapGesture {
 										withAnimation {
 											SharedMainViewModel.shared.displayedFriend = nil

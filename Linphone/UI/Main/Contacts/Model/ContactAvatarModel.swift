@@ -47,6 +47,7 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 	var company: String = ""
 	var department: String = ""
 	var subtitle: String = ""
+	var email: String = ""
 	
 	@Published var photo: String = ""
 	@Published var lastPresenceInfo: String = ""
@@ -114,6 +115,7 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 			let subtitleTmp = fromDirectory
 			? [friend?.address?.username ?? "", organizationTmp, jobTitleTmp].filter { !$0.isEmpty }.joined(separator: " · ")
 			: ""
+			let emailTmp = fromDirectory && friend != nil ? CompanyDirectory.email(of: friend!) : ""
 			var photoTmp = friend?.photo ?? ""
 			
 			if friend?.friendList?.type == .CardDAV && friend?.photo?.isEmpty == false {
@@ -167,6 +169,7 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 				self.company = fromDirectory ? organizationTmp : ""
 				self.department = fromDirectory ? jobTitleTmp : ""
 				self.subtitle = subtitleTmp
+				self.email = emailTmp
 				self.photo = photoTmp
 				self.lastPresenceInfo = lastPresenceInfoTmp
 				self.presenceStatus = presenceStatusTmp

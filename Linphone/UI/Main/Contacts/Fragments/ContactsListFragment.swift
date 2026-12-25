@@ -77,7 +77,9 @@ struct ContactRow: View {
 	
 	/// Calls at once when there is only one number, displays the contact to choose one otherwise
 	private func callContact() {
-		if contactAvatarModel.addresses.count + contactAvatarModel.phoneNumbersWithLabel.count != 1 {
+		// Colleagues are called on their extension, their cell phone has its own button
+		if !contactAvatarModel.isFromCompanyDirectory
+			&& contactAvatarModel.addresses.count + contactAvatarModel.phoneNumbersWithLabel.count != 1 {
 			withAnimation {
 				SharedMainViewModel.shared.displayedFriend = contactAvatarModel
 			}

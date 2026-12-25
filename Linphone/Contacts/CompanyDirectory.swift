@@ -25,6 +25,7 @@ import linphonesw
 /// is available offline.
 ///
 /// Company (Otel, Casino...) is stored in friend's organization & department in friend's job title.
+/// Pictures are stored in app's documents, as those of other contacts.
 /// Unless told otherwise, everything here runs on the core queue.
 final class CompanyDirectory: NSObject {
 
@@ -33,6 +34,9 @@ final class CompanyDirectory: NSObject {
 
 	private static let TAG = "[Company Directory]"
 	private static let refKeyPrefix = "company-directory-"
+	private static let photoPrefix = "directory-photo-"
+	private static let emailProperty = "X-MYPHONE-EMAIL"
+	private static let maxPhotoSize = 2 * 1024 * 1024
 	private static let minDelayBetweenSyncs: TimeInterval = 15 * 60
 
 	private struct Entry: Decodable {
@@ -40,6 +44,16 @@ final class CompanyDirectory: NSObject {
 		let name: String
 		let company: String?
 		let department: String?
+		let mobile: String?
+		let email: String?
+		let photo: String? // Changes with the picture, empty if there isn't any
+		
+		/// Nil when that person doesn't have a picture.
+		var photoName: String? {
+			guard let photo, photo.range(of: "^[0-9a-f]{1,64}$", options: .regularExpression) != nil,
+				  self.extension.range(of: "^[0-9]{1,20}$", options: .regularExpression) != nil else { return nil }
+			return "\(CompanyDirectory.photoPrefix)\(self.extension)-\(photo).jpg"
+		}
 	}
 
 	private struct Response: Decodable {
@@ -60,12 +74,16 @@ final class CompanyDirectory: NSObject {
 		return core.getFriendListByName(name: friendListName)?.findFriendByRefKey(refKey: refKeyPrefix + number)
 	}
 
+	static func email(of friend: Friend) -> String {
+		return friend.vcard?.getExtendedPropertiesValuesByName(name: emailProperty).first ?? ""
+	}
+
 	/// Request to a page of MyPhone module on the PBX. `message` gives what must be signed from the extension & current time.
-	static func signedRequest(account: Account, page: String, message: (String, String) -> String) -> URLRequest? {
+	static func signedRequest(account: Account, page: String, query: String = "", message: (String, String) -> String) -> URLRequest? {
 		guard let domain = account.params?.domain, !domain.isEmpty,
 			  let number = account.params?.identityAddress?.username, !number.isEmpty,
 			  let password = account.findAuthInfo()?.password, !password.isEmpty,
-			  let url = URL(string: "http://\(domain)/myphone/\(page)") else { return nil }
+			  let url = URL(string: "http://\(domain)/myphone/\(page)\(query)") else { return nil }
 		
 		let time = String(Int(Date().timeIntervalSince1970))
 		let signature = HMAC<SHA256>.authenticationCode(
@@ -103,6 +121,7 @@ final class CompanyDirectory: NSObject {
 		if let friendList = core.getFriendListByName(name: CompanyDirectory.friendListName) {
 			core.removeFriendList(list: friendList)
 		}
+		removePhotos(except: [])
 		refreshContacts()
 	}
 
@@ -152,13 +171,71 @@ final class CompanyDirectory: NSObject {
 					completion(false)
 					return
 				}
-				self.store(core: core, entries: entries.filter { $0.extension != number }, domain: domain)
+				let others = entries.filter { $0.extension != number }
+				self.store(core: core, entries: others, domain: domain)
+				self.downloadPhotos(core: core, entries: others, domain: domain, number: number)
 				if let own = entries.first(where: { $0.extension == number }) {
 					self.updateOwnName(core: core, name: own.name)
 				}
 				completion(true)
 			}
 		}.resume()
+	}
+
+	// MARK: - Pictures
+
+	private static var photosFolder: URL {
+		FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+	}
+
+	private func removePhotos(except used: Set<String>) {
+		let files = (try? FileManager.default.contentsOfDirectory(atPath: CompanyDirectory.photosFolder.path)) ?? []
+		for name in files where name.hasPrefix(CompanyDirectory.photoPrefix) && !used.contains(name) {
+			try? FileManager.default.removeItem(at: CompanyDirectory.photosFolder.appendingPathComponent(name))
+		}
+	}
+
+	/// Contacts are already displayed at that time, pictures are added once all of them are there.
+	private func downloadPhotos(core: Core, entries: [Entry], domain: String, number: String) {
+		guard let account = core.defaultAccount else { return }
+		let missing: [(URL, URLRequest)] = entries.compactMap { entry in
+			guard let name = entry.photoName else { return nil }
+			let file = CompanyDirectory.photosFolder.appendingPathComponent(name)
+			guard !FileManager.default.fileExists(atPath: file.path),
+				  let request = CompanyDirectory.signedRequest(
+					account: account, page: "photo.php", query: "?number=\(entry.extension)",
+					message: { "photo:\($0):\($1):\(entry.extension)" }
+				  ) else { return nil }
+			return (file, request)
+		}
+		guard !missing.isEmpty else { return }
+
+		Task {
+			var downloaded = 0
+			var failures = 0
+			for (file, request) in missing {
+				do {
+					let (data, response) = try await session.data(for: request)
+					guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= CompanyDirectory.maxPhotoSize else {
+						throw URLError(.badServerResponse)
+					}
+					try data.write(to: file, options: .atomic)
+					downloaded += 1
+				} catch {
+					Log.warn("\(CompanyDirectory.TAG) Failed to download picture [\(file.lastPathComponent)]: \(error)")
+					failures += 1
+					if failures >= 3 { break } // PBX can't be reached any more, next synchronization will go on
+				}
+			}
+			Log.info("\(CompanyDirectory.TAG) [\(downloaded)] new pictures have been downloaded")
+			guard downloaded > 0 else { return }
+			CoreContext.shared.doOnCoreQueue { core in
+				let params = core.defaultAccount?.params
+				guard params?.identityAddress?.username == number, params?.domain == domain else { return }
+				self.store(core: core, entries: entries, domain: domain)
+				self.removePhotos(except: Set(entries.compactMap { $0.photoName }))
+			}
+		}
 	}
 
 	private func store(core: Core, entries: [Entry], domain: String) {
@@ -171,6 +248,16 @@ final class CompanyDirectory: NSObject {
 				friend.organization = entry.company ?? ""
 				friend.jobTitle = entry.department ?? ""
 				friend.addAddress(address: address)
+				if let mobile = entry.mobile, !mobile.isEmpty {
+					friend.addPhoneNumberWithLabel(phoneNumber: try Factory.Instance.createFriendPhoneNumber(phoneNumber: mobile, label: "GSM"))
+				}
+				if let email = entry.email, !email.isEmpty {
+					friend.vcard?.addExtendedProperty(name: CompanyDirectory.emailProperty, value: email)
+				}
+				if let name = entry.photoName,
+				   FileManager.default.fileExists(atPath: CompanyDirectory.photosFolder.appendingPathComponent(name).path) {
+					friend.photo = "file:/" + name // Same as other contacts, see ContactsManager.getImagePath()
+				}
 				try friend.setSubscribesenabled(newValue: false)
 				try friend.setIncsubscribepolicy(newValue: .SPDeny)
 				return friend
