@@ -76,7 +76,16 @@ final class MyPhoneUITests: XCTestCase {
 		username.typeText("201")
 		let password = app.secureTextFields["login_password"]
 		focus(password, "sifre")
-		password.typeText("test-only")
+		// Login has to work after a wrong password
+		password.typeText("wrong")
+		app.buttons["login_button"].tap()
+		acceptSystemAlerts()
+		sleep(6)
+		shot("02-yanlis-sifre")
+		XCTAssertTrue(username.exists, "still on login screen")
+		XCTAssertFalse(any("Ayşe Yılmaz").exists)
+		focus(password, "sifre-2")
+		password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "test-only")
 		app.buttons["login_button"].tap()
 		acceptSystemAlerts()
 		
