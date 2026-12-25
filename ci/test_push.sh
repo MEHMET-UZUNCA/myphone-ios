@@ -4,6 +4,7 @@
 ID=$1; LOG=$2; APPLOG=$3; APP=com.rockshotel.myphone; FAILED=0; MODE=push; mkdir -p out
 shot() { xcrun simctl io "$ID" screenshot "out/$1.png" >/dev/null 2>&1; }
 push() { # id, action, delay before the action, more
+  echo "      $(date +%T) load: $(sysctl -n vm.loadavg 2>/dev/null), $(sysctl -n hw.ncpu 2>/dev/null) processors"
   N=$1; payload "$@"
   if [ "$MODE" = push ]; then xcrun simctl push "$ID" $APP push.json
   else # Simulator doesn't deliver background pushes: starts the closed app with the payload, then hides it

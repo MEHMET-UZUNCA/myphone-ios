@@ -365,10 +365,30 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	func onTestPush(_ payload: [AnyHashable: Any]) {
 		guard let data = payload["myphone"] as? [String: Any], let action = data["test"] as? String else { return }
 		PushCallManager.isTesting = true
-		// Gaps in the log show when the app was suspended
-		for second in 1...30 {
-			DispatchQueue.main.asyncAfter(deadline: .now() + Double(second)) {
-				Log.info("\(PushCallManager.TAG) [Test] Still running after \(second) s")
+		// Tells what is late: the whole app when it's suspended (or the computer is too slow), or only one of its threads
+		Thread.detachNewThread {
+			let start = Date()
+			var last = start
+			while last.timeIntervalSince(start) < 45 {
+				Thread.sleep(forTimeInterval: 0.2)
+				let now = Date()
+				if now.timeIntervalSince(last) > 1 {
+					Log.info("\(PushCallManager.TAG) [Test] Whole app was stopped for \(now.timeIntervalSince(last)) s")
+				}
+				last = now
+			}
+		}
+		for second in stride(from: 1, through: 40, by: 1) {
+			DispatchQueue.global().asyncAfter(deadline: .now() + Double(second)) {
+				let asked = Date()
+				DispatchQueue.main.async {
+					let late = Date().timeIntervalSince(asked)
+					if late > 1 { Log.info("\(PushCallManager.TAG) [Test] Main thread was busy for \(late) s") }
+				}
+				coreQueue.async {
+					let late = Date().timeIntervalSince(asked)
+					if late > 1 { Log.info("\(PushCallManager.TAG) [Test] Core thread was busy for \(late) s") }
+				}
 			}
 		}
 		coreQueue.async {
