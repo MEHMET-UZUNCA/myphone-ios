@@ -95,8 +95,11 @@ def sip(port=1453):
 
     def answered(call, uri, target, to):
         before = received[0]
-        time.sleep(4)
-        print("WAKE", call, "RTP", "received" if received[0] - before > 50 else f"MISSING ({received[0] - before})", flush=True)
+        start = time.time()
+        # More than a second of audio. Simulators sometimes need 10 seconds to open the audio device, when the computer is busy
+        while received[0] - before <= 50 and time.time() - start < 30:
+            time.sleep(0.1)
+        print("WAKE", call, "RTP", f"received after {time.time() - start:.1f} s" if received[0] - before > 50 else f"MISSING ({received[0] - before})", flush=True)
         s.sendto((f"BYE {uri} SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKbye{call};rport\r\nMax-Forwards: 70\r\n"
                   f"From: <sip:210@127.0.0.1>;tag=wake\r\nTo: {to}\r\nCall-ID: wake-{call}\r\nCSeq: 2 BYE\r\nContent-Length: 0\r\n\r\n").encode(), target)
 
