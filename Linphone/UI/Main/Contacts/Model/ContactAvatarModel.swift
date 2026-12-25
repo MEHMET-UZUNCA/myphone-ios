@@ -42,6 +42,12 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 	var organization: String = ""
 	var jobTitle: String = ""
 	
+	// Company & department are only set for contacts from the company directory
+	var isFromCompanyDirectory: Bool = false
+	var company: String = ""
+	var department: String = ""
+	var subtitle: String = ""
+	
 	@Published var photo: String = ""
 	@Published var lastPresenceInfo: String = ""
 	@Published var presenceStatus: ConsolidatedPresence = .Offline
@@ -97,12 +103,17 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 			}
 			let nativeUriTmp = friend?.nativeUri ?? ""
 			let editableTmp = friend?.friendList?.type == .CardDAV || nativeUriTmp.isEmpty
-			let isReadOnlyTmp = (friend?.isReadOnly == true) || (friend?.inList() == false)
+			let fromDirectory = friend?.friendList?.displayName == CompanyDirectory.friendListName
+			// Company directory can only be modified on the PBX
+			let isReadOnlyTmp = (friend?.isReadOnly == true) || (friend?.inList() == false) || fromDirectory
 			let withPresenceTmp = withPresence
 			let starredTmp = friend?.starred ?? false
 			let vcardTmp = friend?.vcard ?? nil
 			let organizationTmp = friend?.organization ?? ""
 			let jobTitleTmp = friend?.jobTitle ?? ""
+			let subtitleTmp = fromDirectory
+			? [friend?.address?.username ?? "", organizationTmp, jobTitleTmp].filter { !$0.isEmpty }.joined(separator: " · ")
+			: ""
 			var photoTmp = friend?.photo ?? ""
 			
 			if friend?.friendList?.type == .CardDAV && friend?.photo?.isEmpty == false {
@@ -152,6 +163,10 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 				self.vcard = vcardTmp
 				self.organization = organizationTmp
 				self.jobTitle = jobTitleTmp
+				self.isFromCompanyDirectory = fromDirectory
+				self.company = fromDirectory ? organizationTmp : ""
+				self.department = fromDirectory ? jobTitleTmp : ""
+				self.subtitle = subtitleTmp
 				self.photo = photoTmp
 				self.lastPresenceInfo = lastPresenceInfoTmp
 				self.presenceStatus = presenceStatusTmp

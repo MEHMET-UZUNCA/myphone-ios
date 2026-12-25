@@ -123,8 +123,8 @@ struct ThirdPartySipAccountLoginFragment: View {
 						.padding(.all, 10)
 						.onTapGesture {
 							withAnimation {
-								accountLoginViewModel.domain = "sip.linphone.org"
-								accountLoginViewModel.transportType = "TLS"
+								accountLoginViewModel.domain = AccountLoginViewModel.defaultServer
+								accountLoginViewModel.transportType = AccountLoginViewModel.defaultTransport
 								dismiss()
 							}
 						}

@@ -100,6 +100,13 @@ struct ToastView: View {
 							.default_text_style(styleSize: 15)
 							.padding(8)
 						
+					case "Failed_company_directory_sync":
+						Text("company_directory_sync_error_toast")
+							.multilineTextAlignment(.center)
+							.foregroundStyle(Color.redDanger500)
+							.default_text_style(styleSize: 15)
+							.padding(8)
+						
 					case "Success_remove_contact":
 						Text("contact_deleted_toast")
 							.multilineTextAlignment(.center)

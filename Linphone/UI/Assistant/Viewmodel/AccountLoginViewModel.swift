@@ -22,13 +22,18 @@ import SwiftUI
 
 class AccountLoginViewModel: ObservableObject {
 	
+	static let defaultDomain = "sip.rockshotel.com"
+	static let defaultPort = 1453
+	static let defaultServer = "\(defaultDomain):\(defaultPort)"
+	static let defaultTransport = "UDP"
+	
 	private var coreContext = CoreContext.shared
 	
 	@Published var username: String = ""
 	@Published var passwd: String = ""
-	@Published var domain: String = "sip.linphone.org"
+	@Published var domain: String = AccountLoginViewModel.defaultServer
 	@Published var displayName: String = ""
-	@Published var transportType: String = "TLS"
+	@Published var transportType: String = AccountLoginViewModel.defaultTransport
 	@Published var authId: String = ""
 	@Published var sipProxyUrl: String = ""
 	@Published var outboundProxy: String = ""
@@ -49,22 +54,19 @@ class AccountLoginViewModel: ObservableObject {
 			do {
 				// Parse synchronously: the username can be entered as a full SIP address
 				// (username@domain) and the parsed values are used right below
-				var username = self.username
-				var domain = self.domain
-				let usernameWithDomain = self.username.split(separator: "@")
-				if usernameWithDomain.count > 1 {
-					username = String(usernameWithDomain.first ?? "")
-					domain = String(usernameWithDomain.last ?? "")
+				func cleaned(_ value: String) -> String {
+					let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+					for scheme in ["sips:", "sip:"] where trimmed.lowercased().hasPrefix(scheme) {
+						return String(trimmed.dropFirst(scheme.count))
+					}
+					return trimmed
 				}
+				let username = cleaned(self.username).split(separator: "@").first.map(String.init) ?? ""
+				let password = self.passwd.trimmingCharacters(in: .whitespacesAndNewlines)
+				let domain = cleaned(self.domain)
 
-				if domain != "sip.linphone.org" {
-					if let assistantLinphone = Bundle.main.path(forResource: "assistant_third_party_default_values", ofType: nil) {
-						core.loadConfigFromXml(xmlUri: assistantLinphone)
-					}
-				} else {
-					if let assistantLinphone = Bundle.main.path(forResource: "assistant_linphone_default_values", ofType: nil) {
-						core.loadConfigFromXml(xmlUri: assistantLinphone)
-					}
+				if let defaultValues = Bundle.main.path(forResource: "assistant_third_party_default_values", ofType: nil) {
+					core.loadConfigFromXml(xmlUri: defaultValues)
 				}
 				
 				// Get the transport protocol to use.
@@ -89,7 +91,14 @@ class AccountLoginViewModel: ObservableObject {
 				// The identity and auth info only use the host of the entered domain, the port (if any) is kept for the server address
 				let domainAddress = try Factory.Instance.createAddress(addr: String("sip:user@" + domain))
 				let host = domainAddress.domain ?? domain
+				if domainAddress.port <= 0 && host == AccountLoginViewModel.defaultDomain {
+					try domainAddress.setPort(newValue: AccountLoginViewModel.defaultPort)
+				}
 				let identity = try Factory.Instance.createAddress(addr: String("sip:" + username + "@" + host))
+				let displayName = self.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+				if !displayName.isEmpty {
+					try identity.setDisplayname(newValue: displayName)
+				}
 				try accountParams.setIdentityaddress(newValue: identity)
 
 				// The auth info can be created from the Factory as it's only a data class
@@ -99,7 +108,7 @@ class AccountLoginViewModel: ObservableObject {
 				let authInfo = try Factory.Instance.createAuthInfo(
 					username: username,
 					userid: self.authId,
-					passwd: self.passwd,
+					passwd: password,
 					ha1: "",
 					realm: "",
 					domain: host
@@ -124,7 +133,7 @@ class AccountLoginViewModel: ObservableObject {
 					let server = self.outboundProxy.starts(with: "sip:") ? self.outboundProxy : String("sip:" + self.outboundProxy)
 					serverAddress = try Factory.Instance.createAddress(addr: server)
 				} else {
-					serverAddress = try Factory.Instance.createAddress(addr: String("sip:" + domain))
+					serverAddress = domainAddress
 				}
 				
 				// We use the Address object to easily set the transport protocol
@@ -139,7 +148,15 @@ class AccountLoginViewModel: ObservableObject {
 					try accountParams.setRoutesaddresses(newValue: [routeAddress])
 				} else {
 					try accountParams.setRoutesaddresses(newValue: [])
+					// Always go through the PBX, even when calling back an address containing its IP and not the SIP port
+					accountParams.outboundProxyEnabled = true
 				}
+				
+				// Otherwise a prefix would be added to PBX extensions
+				accountParams.useInternationalPrefixForCallsAndChats = false
+				
+				// FreePBX "My Voicemail" feature code
+				accountParams.voicemailAddress = try? Factory.Instance.createAddress(addr: "sip:*97@" + host)
 				
 				// And we ensure the account will start the registration process
 				accountParams.registerEnabled = true
@@ -198,13 +215,19 @@ class AccountLoginViewModel: ObservableObject {
 				core.defaultAccount = account
 				
 				DispatchQueue.main.async {
-					self.domain = "sip.linphone.org"
-					self.transportType = "TLS"
+					self.domain = AccountLoginViewModel.defaultServer
+					self.transportType = AccountLoginViewModel.defaultTransport
 					self.authId = ""
 					self.outboundProxy = ""
 				}
 				
-			} catch { NSLog(error.localizedDescription) }
+			} catch {
+				Log.error("[AccountLoginViewModel] Failed to create account: \(error)")
+				DispatchQueue.main.async {
+					self.coreContext.loggingInProgress = false
+					ToastViewModel.shared.show("Registration_failed")
+				}
+			}
 		}
 	}
 	

@@ -39,6 +39,6 @@
 		</scene>
 	</scenes>
 	<resources>
-		<image name="linphone" width="100" height="102"/>
+		<image name="linphone" width="100" height="100"/>
 	</resources>
 </document>

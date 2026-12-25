@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Tiny fake PBX used by automated tests only: SIP registrar + answers calls (UDP 1453), and company directory (HTTP 80)."""
+import hashlib, hmac, json, re, socket, threading, time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+USER, PASSWORD, REALM, NONCE = "201", "test-only", "asterisk", "0123456789abcdef"
+CONTACTS = [
+    ("201", "Test Kullanıcı", "Otel", "Bilgi İşlem"), ("210", "Ayşe Yılmaz", "Otel", "Resepsiyon"),
+    ("211", "Çağrı Demir", "Otel", "Resepsiyon"), ("220", "Fatma Kaya", "Otel", "Kat Hizmetleri"),
+    ("301", "Mehmet Şahin", "Casino", "Kasa"), ("302", "İpek Aydın", "Casino", "Kasa"), ("310", "Umut Çelik", "Casino", "Güvenlik"),
+]
+md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
+
+
+class Directory(BaseHTTPRequestHandler):
+    def do_GET(self):
+        ext, ts = self.headers.get("X-MyPhone-Extension", ""), self.headers.get("X-MyPhone-Time", "0")
+        good = hmac.new(PASSWORD.encode(), f"{ext}:{ts}".encode(), hashlib.sha256).hexdigest()
+        ok = ext == USER and abs(time.time() - int(ts)) < 300 and hmac.compare_digest(good, self.headers.get("X-MyPhone-Signature", ""))
+        ok = ok and self.path == "/myphone/directory.php"
+        body = json.dumps({"contacts": [dict(zip(("extension", "name", "company", "department"), c)) for c in CONTACTS]} if ok else {}).encode()
+        self.send_response(200 if ok else 403)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        print("DIRECTORY", "OK" if ok else "REFUSED", flush=True)
+
+    def log_message(self, *a):
+        pass
+
+
+def sip(port=1453):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("0.0.0.0", port))
+    rtp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rtp.bind(("0.0.0.0", 0))
+
+    def echo():
+        while True:
+            d, a = rtp.recvfrom(2048)
+            rtp.sendto(d, a)
+    threading.Thread(target=echo, daemon=True).start()
+
+    while True:
+        data, addr = s.recvfrom(65535)
+        text = data.decode("utf-8", "replace")
+        first = text.split("\r\n", 1)[0]
+        method = first.split(" ")[0]
+        if not text.strip() or method.startswith("SIP/"):
+            continue
+        get = lambda h: re.findall(rf"(?im)^{h}\s*:\s*(.*?)\r$", text)
+        to = (get("To") or get("t"))[0]
+
+        def reply(code, reason, extra=(), body="", tag=True):
+            lines = [f"SIP/2.0 {code} {reason}"]
+            for i, v in enumerate(get("Via") or get("v")):
+                if i == 0:
+                    v = re.sub(r";rport(?!=)", f";rport={addr[1]};received={addr[0]}", v)
+                lines.append(f"Via: {v}")
+            lines += ["From: " + (get("From") or get("f"))[0], "To: " + (to if "tag=" in to or not tag else to + ";tag=mock"),
+                      "Call-ID: " + (get("Call-ID") or get("i"))[0], "CSeq: " + get("CSeq")[0], *extra, f"Content-Length: {len(body)}", "", body]
+            s.sendto("\r\n".join(lines).encode(), addr)
+            print("SIP", method, "->", code, flush=True)
+
+        if method in ("REGISTER", "INVITE"):
+            head = "Authorization" if method == "REGISTER" else "Proxy-Authorization"
+            auth = dict(re.findall(r'(\w+)="?([^",]+)"?', (get(head) or [""])[0]))
+            a1, a2 = md5(f"{USER}:{REALM}:{PASSWORD}"), md5(f"{method}:{auth.get('uri', '')}")
+            mid = f"{NONCE}:{auth['nc']}:{auth['cnonce']}:{auth['qop']}" if "qop" in auth else NONCE
+            if auth.get("response") != md5(f"{a1}:{mid}:{a2}"):
+                code, reason, h = (401, "Unauthorized", "WWW-Authenticate") if method == "REGISTER" else (407, "Proxy Authentication Required", "Proxy-Authenticate")
+                reply(code, reason, [f'{h}: Digest realm="{REALM}",nonce="{NONCE}",algorithm=MD5,qop="auth"'])
+                continue
+        if method == "REGISTER":
+            reply(200, "OK", [f"Contact: {c}" for c in (get("Contact") or get("m"))] + ["Expires: 300"])
+        elif method == "INVITE":
+            reply(100, "Trying", tag=False)
+            reply(180, "Ringing", ["Contact: <sip:127.0.0.1:1453>"])
+            pt = "0"
+            sdp = "\r\n".join(["v=0", "o=mock 1 1 IN IP4 127.0.0.1", "s=mock", "c=IN IP4 127.0.0.1", "t=0 0", f"m=audio {rtp.getsockname()[1]} RTP/AVP {pt}", "a=rtpmap:0 PCMU/8000", ""])
+            time.sleep(1)
+            reply(200, "OK", ["Contact: <sip:127.0.0.1:1453>", "Content-Type: application/sdp"], sdp)
+        elif method != "ACK":
+            reply(200, "OK")
+
+
+if __name__ == "__main__":
+    threading.Thread(target=HTTPServer(("0.0.0.0", 80), Directory).serve_forever, daemon=True).start()
+    sip()

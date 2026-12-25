@@ -73,7 +73,7 @@ final class MagicSearchSingleton: ObservableObject {
 			var lastSearchSuggestions: [SearchResult] = []
 			
 			magicSearch.lastSearch.forEach { searchResult in
-                    if searchResult.friend != nil && (searchResult.friend?.friendList?.displayName == self.nativeAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.linphoneAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.tempRemoteAddressBookFriendList) {
+                    if searchResult.friend != nil && (searchResult.friend?.friendList?.displayName == self.nativeAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.linphoneAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.tempRemoteAddressBookFriendList || searchResult.friend?.friendList?.displayName == CompanyDirectory.friendListName) {
 					// Deduplicate per friend, not per address: distinct friends
 					// may share the same SIP address and must all be visible.
 					if let address = searchResult.address,
@@ -118,7 +118,7 @@ final class MagicSearchSingleton: ObservableObject {
 			var addedAvatarListModel: [ContactAvatarModel] = []
 			sortedLastSearch.forEach { searchResult in
 				if searchResult.friend != nil {
-                        if (searchResult.friend?.friendList?.displayName == self.nativeAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.linphoneAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.tempRemoteAddressBookFriendList) {
+                        if (searchResult.friend?.friendList?.displayName == self.nativeAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.linphoneAddressBookFriendList || searchResult.friend?.friendList?.displayName == self.tempRemoteAddressBookFriendList || searchResult.friend?.friendList?.displayName == CompanyDirectory.friendListName) {
                             addedAvatarListModel.append(
                                 ContactAvatarModel(
                                     friend: searchResult.friend!,
@@ -215,6 +215,9 @@ final class MagicSearchSingleton: ObservableObject {
             
             self.contactsManager.avatarListModel.removeAll()
             self.contactsManager.avatarListModel += addedAvatarListModel
+            if self.currentFilter.isEmpty {
+                self.contactsManager.updateCompanies(from: addedAvatarListModel)
+            }
 
             // Cancel previous debounce task
             self.contactLoadedDebounceWorkItem?.cancel()

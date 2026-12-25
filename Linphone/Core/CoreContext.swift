@@ -206,7 +206,8 @@ class CoreContext: ObservableObject {
 			
 			Log.info("Git Info — App: \(appGitTag + "-" + appGitVersion) [\(appGitBranch)] | SDK: \(sdkGitVersion) [\(sdkGitBranch)]")
 			
-			let userAgent = "LinphoneiOS/\(appGitTag) (\(UIDevice.current.localizedModel.replacingOccurrences(of: "'", with: ""))) LinphoneSDK"
+			let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? appGitTag
+			let userAgent = "MyPhoneiOS/\(appVersion) (\(UIDevice.current.localizedModel.replacingOccurrences(of: "'", with: ""))) LinphoneSDK"
 			self.mCore.setUserAgent(name: userAgent, version: self.coreVersion)
 			
 			self.mCore.videoPreviewEnabled = false
@@ -426,7 +427,9 @@ class CoreContext: ObservableObject {
 					}
 					ContactsManager.shared.fetchContacts()
 					
-					if let defaultAccountParams = self.mCore.defaultAccount?.params, defaultAccountParams.publishEnabled == false {
+					CompanyDirectory.shared.onAccountRegistered(core: core, account: account)
+					
+					if AppServices.corePreferences.publishPresence, let defaultAccountParams = self.mCore.defaultAccount?.params, defaultAccountParams.publishEnabled == false {
 						let params = defaultAccountParams
 						let clonedParams = params.clone()
 						clonedParams?.publishEnabled = true
@@ -473,6 +476,7 @@ class CoreContext: ObservableObject {
 					}
 					
 					ContactsManager.shared.fetchContacts()
+					CompanyDirectory.shared.onDefaultAccountChanged(account: account)
 				}
 			}, onAccountAdded: { (_: Core, acc: Account) in
 				self.forceRemotePushToMatchVoipPushSettings(account: acc)
@@ -484,7 +488,8 @@ class CoreContext: ObservableObject {
 				DispatchQueue.main.async {
 					self.accounts = accountModels
 				}
-			}, onAccountRemoved: { (_: Core, acc: Account) in
+			}, onAccountRemoved: { (core: Core, _: Account) in
+				CompanyDirectory.shared.onAccountRemoved(core: core)
 				var accountModels: [AccountModel] = []
 				for account in self.mCore.accountList {
 					accountModels.append(AccountModel(account: account, core: self.mCore))
@@ -667,9 +672,6 @@ class CoreContext: ObservableObject {
 	func runMigration600() {
 		self.mCore.config!.setBool(section: "sip", key: "auto_answer_replacing_calls", value: false)
 		self.mCore.config!.setBool(section: "sip", key: "deliver_imdn", value: false)
-		self.mCore.config!.setString(section: "misc", key: "log_collection_upload_server_url", value: "https://files.linphone.org:443/http-file-transfer-server/hft.php")
-		self.mCore.config!.setString(section: "misc", key: "file_transfer_server_url", value: "https://files.linphone.org:443/http-file-transfer-server/hft.php")
-		self.mCore.config!.setString(section: "misc", key: "version_check_url_root", value: "https://download.linphone.org/releases")
 		
 		self.mCore.imdnToEverybodyThreshold = 1
 		self.imdnToEverybodyThreshold = self.mCore.imdnToEverybodyThreshold == 1

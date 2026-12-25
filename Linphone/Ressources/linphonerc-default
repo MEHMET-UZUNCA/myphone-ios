@@ -2,8 +2,11 @@
 ## Start of default rc
 
 [sip]
-contact="Linphone iPhone" <sip:linphone.iphone@unknown-host>
-use_info=0
+#password is needed to authenticate to the company directory
+store_ha1_passwd=0
+#PBX decides how long the phone rings (ring groups, queues...)
+inc_timeout=180
+contact="MyPhone" <sip:myphone@unknown-host>
 use_ipv6=1
 keepalive_period=30000
 sip_port=-1
@@ -12,8 +15,7 @@ sip_tls_port=-1
 media_encryption=none
 update_presence_model_timestamp_before_publish_expires_refresh=1
 use_rfc2833=1
-use_info=1
-rls_uri=sips:rls@sip.linphone.org
+use_info=0
 
 [net]
 #Because dynamic bitrate adaption can increase bitrate, we must allow "no limit"
@@ -27,6 +29,9 @@ automatically_initiate=0
 automatically_accept_direction=2 #receive only
 
 [app]
+read_and_agree_terms_and_privacy=1
+publish_presence=0
+default_domain=sip.rockshotel.com
 tunnel=disabled
 auto_download_incoming_voice_recordings=1
 auto_download_incoming_icalendars=1
@@ -36,9 +41,6 @@ host=
 port=443
 
 [misc]
-log_collection_upload_server_url=https://files.linphone.org/http-file-transfer-server/hft.php
-file_transfer_server_url=https://files.linphone.org/http-file-transfer-server/hft.php
-version_check_url_root=https://download.linphone.org/releases
 max_calls=10
 history_max_size=100
 conference_layout=1
@@ -54,6 +56,9 @@ return_empty_friends=1
 imdn_to_everybody_threshold=1
 
 [ui]
-contacts_filter=sip.linphone.org
+contacts_filter=
+max_number_of_magic_search_results=5000
+disable_chat_feature=1
+disable_meetings_feature=1
 
 ## End of default rc

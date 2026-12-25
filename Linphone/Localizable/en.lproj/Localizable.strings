@@ -1,8 +1,4 @@
-/* 
-  Localizable.strings
-  Linphone
- 
-*/
+/* MyPhone */
 
 "" = "";
 ": %@" = ": %@";
@@ -89,7 +85,7 @@
 "assistant_permissions_access_camera_title" = "**Access camera:** To capture video during video calls and conferences.";
 "assistant_permissions_grant_all_of_them" = "OK";
 "assistant_permissions_post_notifications_title" = "**Post notifications:** To be informed when you receive a message or a call.";
-"assistant_permissions_read_contacts_title" = "**Read contacts:** To display your contacts and find whom is using %@.";
+"assistant_permissions_read_contacts_title" = "**Read contacts:** To display your contacts and recognise callers in %@.";
 "assistant_permissions_record_audio_title" = "**Record audio:** So your correspondent can hear you and to record voice messages.";
 "assistant_permissions_skip_permissions" = "Do it later";
 "assistant_permissions_subtitle" = "To fully enjoy %@ we need you to grant us the following permissions :";
@@ -154,12 +150,10 @@
 "call_transfer_in_progress_toast" = "Call is being transferred";
 "call_transfer_successful_toast" = "Call has been successfully transferred";
 "call_waiting_for_encryption_info" = "Waiting for encryption…";
-
 "call_conference_end_to_end_encrypted" = "End-to-end encrypted";
 "call_zrtp_point_to_point_encrypted" = "Point-to-point encrypted by ZRTP";
 "call_srtp_point_to_point_encrypted" = "Point-to-point encrypted by SRTP";
 "call_zrtp_end_to_end_encrypted" = "End-to-end encrypted by ZRTP";
-
 "call_zrtp_sas_validation_required" = "Validation required";
 "call_zrtp_sas_validation_skip" = "Skip";
 "calls_count_label" = "%@ calls";
@@ -244,7 +238,7 @@
 "conversation_end_to_end_encrypted_event_title" = "End-to-end encrypted conversation";
 "conversation_end_to_end_encrypted_event_subtitle" = "Messages in this conversation are e2e encrypted. Only your correspondent can decrypt them.";
 "conversation_end_to_end_encrypted_bottom_sheet_title" = "Guaranteed confidentiality";
-"conversation_end_to_end_encrypted_bottom_sheet_message" = "Thanks to end-to-end encryption technology in Linphone, messages, calls and meetings confidentiality are guaranteed. No-one can decrypt exchanged data, not even ourselves.";
+"conversation_end_to_end_encrypted_bottom_sheet_message" = "Thanks to end-to-end encryption technology in MyPhone, messages, calls and meetings confidentiality are guaranteed. No-one can decrypt exchanged data, not even ourselves.";
 "conversation_ephemeral_messages_duration_disabled" = "Disabled";
 "conversation_ephemeral_messages_duration_multiple_days" = "%d days";
 "conversation_ephemeral_messages_duration_one_day" = "1 day";
@@ -356,13 +350,13 @@
 "generic_address_picker_suggestions_list_title" = "Suggestions";
 "help_about_advanced_title" = "Advanced";
 "help_about_check_for_update" = "Check update";
-"help_about_contribute_translations_title" = "Contribute on Linphone translation";
-"help_about_open_source_licenses_subtitle" = "© Belledonne Communications 2010-2024";
+"help_about_contribute_translations_title" = "Contribute on MyPhone translation";
+"help_about_open_source_licenses_subtitle" = "Based on Linphone (© Belledonne Communications)";
 "help_about_open_source_licenses_title" = "GNU General Public License v3.0";
-"help_about_privacy_policy_subtitle" = "What information Linphone collects and uses";
+"help_about_privacy_policy_subtitle" = "What information MyPhone collects and uses";
 "help_about_privacy_policy_title" = "Privacy policy";
-"help_about_title" = "About Linphone";
-"help_about_user_guide_title" = "Linphone user guide";
+"help_about_title" = "About MyPhone";
+"help_about_user_guide_title" = "MyPhone user guide";
 "help_about_user_guide_subtitle" = "Learn how to master all app features, step by step.";
 "help_about_version_title" = "Version";
 "help_dialog_update_available_message" = "A new version %@ is available. Do you want to update?";
@@ -401,13 +395,12 @@
 "Interoperable mode" = "Interoperable mode";
 "list_filter_no_result_found" = "No result found…";
 "manage_account_add_picture" = "Add a picture";
-
 "manage_account_delete" = "Sign out";
 "manage_account_details_title" = "Details";
 "manage_account_device_last_connection" = "Last connection:";
 "manage_account_device_remove" = "Remove";
 "manage_account_devices_title" = "Devices";
-"manage_account_dialog_international_prefix_help_message" = "Pick your country to allow Linphone to match your contacts.";
+"manage_account_dialog_international_prefix_help_message" = "Pick your country to allow MyPhone to match your contacts.";
 "manage_account_dialog_remove_account_message" = "If you wish to delete your account permanently, go to: https://sip.linphone.org";
 "manage_account_dialog_remove_account_title" = "Sign out of your account?";
 "manage_account_outbound_proxy" = "Outbound SIP Proxy";
@@ -507,7 +500,7 @@
 "password" = "Password";
 "pending_notification_for_other_accounts_single" = "1 notification for other account(s)";
 "pending_notification_for_other_accounts_multiple" = "%@ notifications for other account(s)";
-"Personnalize your profil mode" ="Personnalize your profil mode";
+"Personnalize your profil mode" = "Personnalize your profil mode";
 "phone_number" = "Phone number";
 "picker_categories" = "Categories";
 "qr_code_validated" = "QR code validated";
@@ -653,3 +646,9 @@
 "early_push_unknown_caller" = "Unknown";
 "early_push_missed_call_title" = "Missed call";
 "early_push_missed_call_body" = "You received a call while your device was locked.";
+"company_directory_filter_all" = "All";
+"company_directory_filter_phone" = "Phone contacts";
+"company_directory_no_department" = "Other";
+"company_directory_sync_error_toast" = "Company directory could not be updated";
+"pbx_address" = "PBX address";
+"website_source_code_url" = "https://github.com/MEHMET-UZUNCA/myphone-ios";

@@ -32,12 +32,7 @@ struct LoginFragment: View {
 	@FocusState var isNameFocused: Bool
 	@FocusState var isPasswordFocused: Bool
 	
-	@State private var isShowPopup = false
-	
-	@State private var linkActive = ""
-	
-	@State private var isLinkSIPActive = false
-	@State private var isLinkREGActive = false
+	@State private var advancedSettingsIsOpen = false
 	
 	@State var isShowHelpFragment = false
 	
@@ -57,50 +52,6 @@ struct LoginFragment: View {
 					} else {
 						ScrollView(.vertical) {
 							innerScrollView(geometry: geometry)
-						}
-					}
-					
-					if self.isShowPopup {
-						let generalTerms = String(format: "[%@](%@)", String(localized: "assistant_dialog_general_terms_label"), "https://www.linphone.org/en/terms-of-use/")
-						let privacyPolicy = String(format: "[%@](%@)", String(localized: "assistant_dialog_privacy_policy_label"), "https://linphone.org/en/privacy-policy")
-						let splitMsg = String(localized: "assistant_dialog_general_terms_and_privacy_policy_message").components(separatedBy: "%@")
-						if splitMsg.count == 3 { // We expect form of  STRING %A STRING %@ STRING
-							let contentPopup1 = Text(.init(splitMsg[0]))
-							let contentPopup2 = Text(.init(generalTerms)).underline()
-							let contentPopup3 = Text(.init(splitMsg[1]))
-							let contentPopup4 = Text(.init(privacyPolicy)).underline()
-							let contentPopup5 = Text(.init(splitMsg[2]))
-							PopupView(
-								isShowPopup: $isShowPopup,
-								title: Text("assistant_dialog_general_terms_and_privacy_policy_title"),
-								content: contentPopup1 + contentPopup2 + contentPopup3 + contentPopup4 + contentPopup5,
-								titleFirstButton: nil,
-								actionFirstButton: {},
-								titleSecondButton: Text("dialog_accept"),
-								actionSecondButton: { acceptGeneralTerms() },
-								titleThirdButton: Text("dialog_deny"),
-								actionThirdButton: { self.isShowPopup.toggle() }
-							)
-							.background(.black.opacity(0.65))
-							.onTapGesture {
-								self.isShowPopup.toggle()
-							}
-						} else {  // backup just in case
-							PopupView(
-								isShowPopup: $isShowPopup,
-								title: Text("assistant_dialog_general_terms_and_privacy_policy_title"),
-								content: Text(.init(String(format: String(localized: "assistant_dialog_general_terms_and_privacy_policy_message"), generalTerms, privacyPolicy))),
-								titleFirstButton: nil,
-								actionFirstButton: {},
-								titleSecondButton: Text("dialog_accept"),
-								actionSecondButton: { acceptGeneralTerms() },
-								titleThirdButton: Text("dialog_deny"),
-								actionThirdButton: { self.isShowPopup.toggle() }
-							)
-							.background(.black.opacity(0.65))
-							.onTapGesture {
-								self.isShowPopup.toggle()
-							}
 						}
 					}
 				}
@@ -176,7 +127,12 @@ struct LoginFragment: View {
 			}
 			.frame(width: geometry.size.width)
 			.padding(.top, 10)
-			.padding(.bottom, 20)
+			
+			Image("linphone")
+				.resizable()
+				.scaledToFit()
+				.frame(height: 120)
+				.accessibilityHidden(true)
 			
 			VStack(alignment: .leading) {
 				Text(String(localized: "username")+"*")
@@ -198,6 +154,7 @@ struct LoginFragment: View {
 					)
 					.padding(.bottom)
 					.focused($isNameFocused)
+					.accessibilityIdentifier("login_username")
 				
 				Text(String(localized: "password")+"*")
 					.default_text_style_700(styleSize: 15)
@@ -210,6 +167,7 @@ struct LoginFragment: View {
 								.default_text_style(styleSize: 15)
 								.frame(height: 25)
 								.focused($isPasswordFocused)
+								.accessibilityIdentifier("login_password")
 						} else {
 							TextField("password", text: $accountLoginViewModel.passwd)
 								.default_text_style(styleSize: 15)
@@ -217,6 +175,7 @@ struct LoginFragment: View {
 								.autocapitalization(.none)
 								.frame(height: 25)
 								.focused($isPasswordFocused)
+								.accessibilityIdentifier("login_password")
 						}
 					}
 					
@@ -241,9 +200,9 @@ struct LoginFragment: View {
 				.padding(.bottom)
 				
 				Button(action: {
-					SharedMainViewModel.shared.changeDisplayProfileMode()
-					self.accountLoginViewModel.login()
+					hideKeyboard()
 					coreContext.loggingInProgress = true
+					self.accountLoginViewModel.login()
 				}, label: {
 					Text("assistant_account_login")
 						.default_text_style_white_600(styleSize: 20)
@@ -252,135 +211,55 @@ struct LoginFragment: View {
 				})
 				.padding(.horizontal, 20)
 				.padding(.vertical, 10)
-				.background((accountLoginViewModel.username.isEmpty || accountLoginViewModel.passwd.isEmpty) ? Color.orangeMain100 : Color.orangeMain500)
+				.background(!canLogin ? Color.orangeMain100 : Color.orangeMain500)
 				.cornerRadius(60)
-				.disabled(accountLoginViewModel.username.isEmpty || accountLoginViewModel.passwd.isEmpty)
+				.disabled(!canLogin)
+				.accessibilityIdentifier("login_button")
 				.padding(.bottom)
-				
-				NavigationLink(destination: {
-					RecoverAccountFragment()
-				}, label: {
-					Text(String(localized: "assistant_forgotten_password"))
-						.underline()
-						.tint(Color.grayMain2c600)
-						.default_text_style_600(styleSize: 15)
-						.foregroundStyle(Color.grayMain2c500)
-				})
-				.frame(maxWidth: .infinity)
-				.padding(.bottom, 30)
 				
 				HStack {
-					VStack {
-						Divider()
-					}
-					Text("or")
-						.default_text_style(styleSize: 15)
-						.foregroundStyle(Color.grayMain2c500)
-					VStack {
-						Divider()
+					Text("settings_advanced_title")
+						.default_text_style_800(styleSize: 16)
+					Spacer()
+					Image(advancedSettingsIsOpen ? "caret-up" : "caret-down")
+						.renderingMode(.template)
+						.resizable()
+						.foregroundStyle(Color.grayMain2c600)
+						.frame(width: 25, height: 25)
+				}
+				.padding(.vertical, 10)
+				.contentShape(Rectangle())
+				.onTapGesture {
+					withAnimation {
+						advancedSettingsIsOpen.toggle()
 					}
 				}
-				.padding(.bottom, 10)
+				.accessibilityElement(children: .combine)
+				.accessibilityAddTraits(.isButton)
+				.accessibilityIdentifier("login_advanced_settings")
 				
-				NavigationLink(destination: {
-					QrCodeScannerFragment()
-				}, label: {
-					HStack {
-						Image("qr-code")
-							.renderingMode(.template)
-							.resizable()
-							.foregroundStyle(Color.orangeMain500)
-							.frame(width: 20, height: 20)
-						
-						Text("assistant_scan_qr_code")
-							.default_text_style_orange_600(styleSize: 20)
-							.frame(height: 35)
-					}
-					.frame(maxWidth: .infinity)
+				if advancedSettingsIsOpen {
+					advancedField("pbx_address", text: $accountLoginViewModel.domain, identifier: "login_server")
+						.keyboardType(.URL)
+					advancedField("sip_address_display_name", text: $accountLoginViewModel.displayName, identifier: "login_display_name")
 					
-				})
-				.padding(.horizontal, 20)
-				.padding(.vertical, 10)
-				.cornerRadius(60)
-				.overlay(
-					RoundedRectangle(cornerRadius: 60)
-						.inset(by: 0.5)
-						.stroke(Color.orangeMain500, lineWidth: 1)
-				)
-				.padding(.bottom)
-				
-				NavigationLink(isActive: $isLinkSIPActive, destination: {
-					ThirdPartySipAccountWarningFragment(accountLoginViewModel: accountLoginViewModel)
-				}, label: {
-					Text("assistant_login_third_party_sip_account")
-						.default_text_style_orange_600(styleSize: 20)
-						.frame(height: 35)
-						.frame(maxWidth: .infinity)
-					
-				})
-				.disabled(!SharedMainViewModel.shared.generalTermsAccepted)
-				.padding(.horizontal, 20)
-				.padding(.vertical, 10)
-				.cornerRadius(60)
-				.overlay(
-					RoundedRectangle(cornerRadius: 60)
-						.inset(by: 0.5)
-						.stroke(Color.orangeMain500, lineWidth: 1)
-				)
-				.padding(.bottom)
-				.simultaneousGesture(
-					TapGesture().onEnded {
-						self.linkActive = "SIP"
-						if !SharedMainViewModel.shared.generalTermsAccepted {
-							withAnimation {
-								self.isShowPopup.toggle()
-							}
-						} else {
-							self.isLinkSIPActive = true
-						}
+					Text("assistant_sip_account_transport_protocol")
+						.default_text_style_700(styleSize: 15)
+						.padding(.bottom, -5)
+					Picker("assistant_sip_account_transport_protocol", selection: $accountLoginViewModel.transportType) {
+						ForEach(["UDP", "TCP", "TLS"], id: \.self) { Text($0) }
 					}
-				)
+					.pickerStyle(.segmented)
+					.padding(.bottom)
+					
+					advancedField("authentication_id", text: $accountLoginViewModel.authId, identifier: "login_auth_id")
+					advancedField("account_settings_outbound_proxy_title", text: $accountLoginViewModel.outboundProxy, identifier: "login_outbound_proxy")
+				}
 			}
 			.frame(maxWidth: SharedMainViewModel.shared.maxWidth)
 			.padding(.horizontal, 20)
 			
 			Spacer()
-			
-			HStack(alignment: .center) {
-				
-				Spacer()
-				
-				Text("assistant_no_account_yet")
-					.default_text_style(styleSize: 15)
-					.foregroundStyle(Color.grayMain2c700)
-					.padding(.horizontal, 10)
-				
-				NavigationLink(destination: RegisterFragment(), isActive: $isLinkREGActive, label: { Text("assistant_account_register")
-						.default_text_style_white_600(styleSize: 20)
-						.frame(height: 35)
-				})
-				.disabled(!SharedMainViewModel.shared.generalTermsAccepted)
-				.padding(.horizontal, 20)
-				.padding(.vertical, 10)
-				.background(Color.orangeMain500)
-				.cornerRadius(60)
-				.padding(.horizontal, 10)
-				.simultaneousGesture(
-					TapGesture().onEnded {
-						self.linkActive = "REG"
-						if !SharedMainViewModel.shared.generalTermsAccepted {
-							withAnimation {
-								self.isShowPopup.toggle()
-							}
-						} else {
-							self.isLinkREGActive = true
-						}
-					}
-				)
-				
-				Spacer()
-			}
-			.padding(.bottom)
 			
 			Image("mountain2")
 				.resizable()
@@ -392,17 +271,35 @@ struct LoginFragment: View {
 		.padding(.bottom, keyboard.currentHeight)
 	}
 	
-	func acceptGeneralTerms() {
-		SharedMainViewModel.shared.changeGeneralTerms()
-		self.isShowPopup.toggle()
-		switch linkActive {
-		case "SIP":
-			self.isLinkSIPActive = true
-		case "REG":
-			self.isLinkREGActive = true
-		default:
-			print("Link Not Active")
+	private var canLogin: Bool {
+		!accountLoginViewModel.username.isEmpty && !accountLoginViewModel.passwd.isEmpty && !accountLoginViewModel.domain.isEmpty
+	}
+	
+	private func hideKeyboard() {
+		isNameFocused = false
+		isPasswordFocused = false
+	}
+	
+	private func advancedField(_ title: LocalizedStringKey, text: Binding<String>, identifier: String) -> some View {
+		VStack(alignment: .leading) {
+			Text(title)
+				.default_text_style_700(styleSize: 15)
+				.padding(.bottom, -5)
+			TextField(title, text: text)
+				.default_text_style(styleSize: 15)
+				.disableAutocorrection(true)
+				.autocapitalization(.none)
+				.frame(height: 25)
+				.padding(.horizontal, 20)
+				.padding(.vertical, 15)
+				.overlay(
+					RoundedRectangle(cornerRadius: 60)
+						.inset(by: 0.5)
+						.stroke(Color.gray200, lineWidth: 1)
+				)
+				.accessibilityIdentifier(identifier)
 		}
+		.padding(.bottom)
 	}
 }
 

@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "MyPhone görüntülü aramalar için kamerayı kullanır";
+"NSContactsUsageDescription" = "MyPhone, arayabilmeniz için telefon rehberinizi gösterir";
+"NSLocalNetworkUsageDescription" = "MyPhone santrale ulaşmak için yerel ağı kullanır";
+"NSMicrophoneUsageDescription" = "MyPhone görüşmelerde mikrofonu kullanır";
+"NSPhotoLibraryUsageDescription" = "MyPhone kişilerinize fotoğraf seçmenizi sağlar";

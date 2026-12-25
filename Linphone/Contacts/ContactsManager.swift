@@ -50,6 +50,28 @@ final class ContactsManager: ObservableObject {
 		}
 	}
 	
+	// Company directory filter: nil shows everyone, "" phone contacts only, otherwise that company only
+	@Published var selectedCompany: String?
+	@Published var companies: [String] = []
+	
+	var filteredAvatarListModel: [ContactAvatarModel] {
+		guard let company = selectedCompany else { return avatarListModel }
+		if company.isEmpty { return avatarListModel.filter { !$0.isFromCompanyDirectory } }
+		// List is already sorted by name, keep that order in each department
+		return avatarListModel.filter { $0.company == company }.enumerated().sorted {
+			let result = $0.element.department.localizedCaseInsensitiveCompare($1.element.department)
+			return result == .orderedSame ? $0.offset < $1.offset : result == .orderedAscending
+		}.map { $0.element }
+	}
+	
+	func updateCompanies(from contacts: [ContactAvatarModel]) {
+		let names = Set(contacts.map { $0.company }.filter { !$0.isEmpty })
+		companies = names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+		if companies.isEmpty || (selectedCompany?.isEmpty == false && !names.contains(selectedCompany!)) {
+			selectedCompany = nil
+		}
+	}
+	
 	@Published var starredChangeTrigger = UUID()
 	private var cancellables = Set<AnyCancellable>()
 	
@@ -512,6 +534,11 @@ final class ContactsManager: ObservableObject {
 					break
 				}
 			}
+		}
+		
+		// PBX may use its IP address instead of its domain in caller's SIP address
+		if friend == nil, let core {
+			friend = CompanyDirectory.findByExtension(core: core, number: address.username)
 		}
 		
 		return friend

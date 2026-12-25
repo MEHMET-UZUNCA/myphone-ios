@@ -1,0 +1,5 @@
+"NSCameraUsageDescription" = "MyPhone uses the camera for video calls";
+"NSContactsUsageDescription" = "MyPhone shows your phone contacts so you can call them";
+"NSLocalNetworkUsageDescription" = "MyPhone needs the local network to reach the PBX";
+"NSMicrophoneUsageDescription" = "MyPhone uses the microphone during calls";
+"NSPhotoLibraryUsageDescription" = "MyPhone lets you choose a picture for your contacts";

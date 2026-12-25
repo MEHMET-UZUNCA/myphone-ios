@@ -36,6 +36,10 @@ struct ContactsInnerFragment: View {
 	var body: some View {
 		ZStack {
 			VStack(alignment: .leading) {
+				if !contactsManager.companies.isEmpty {
+					companyFilters
+				}
+				
 				if contactsManager.avatarListModel.contains(where: { $0.starred }) {
 					HStack(alignment: .center) {
 						Text("contacts_list_favourites_title")
@@ -77,20 +81,23 @@ struct ContactsInnerFragment: View {
 				
 				VStack {
 					List {
-						ContactsListFragment(showingSheet: $showingSheet, startCallFunc: {_ in })}
+						ContactsListFragment(showingSheet: $showingSheet, useCompanyFilter: true, startCallFunc: {_ in })}
 					.safeAreaInset(edge: .top, content: {
 						Spacer()
 							.frame(height: 12)
 					})
 					.listStyle(.plain)
-					.if(sharedMainViewModel.cardDavFriendsListsCount > 0) { view in
-						view.refreshable {
+					.refreshable {
+						if sharedMainViewModel.cardDavFriendsListsCount > 0 {
 							contactsManager.refreshCardDavContacts()
+						}
+						if await !CompanyDirectory.shared.refresh() {
+							ToastViewModel.shared.show("Failed_company_directory_sync")
 						}
 					}
 					.overlay(
 						VStack {
-							if contactsManager.avatarListModel.isEmpty {
+							if contactsManager.filteredAvatarListModel.isEmpty {
 								Spacer()
 								Image("illus-belledonne")
 									.resizable()
@@ -115,6 +122,37 @@ struct ContactsInnerFragment: View {
 			}
 		}
 		.navigationBarHidden(true)
+	}
+	
+	private var companyFilters: some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				companyChip(label: String(localized: "company_directory_filter_all"), company: nil)
+				ForEach(contactsManager.companies, id: \.self) { company in
+					companyChip(label: company, company: company)
+				}
+				companyChip(label: String(localized: "company_directory_filter_phone"), company: "")
+			}
+			.padding(.horizontal, 16)
+		}
+		.padding(.top, 10)
+	}
+	
+	private func companyChip(label: String, company: String?) -> some View {
+		let selected = contactsManager.selectedCompany == company
+		return Button {
+			contactsManager.selectedCompany = company
+		} label: {
+			Text(label)
+				.font(Font.custom("NotoSans-SemiBold", size: 14))
+				.foregroundStyle(selected ? Color.white : Color.grayMain2c600)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 8)
+				.background(selected ? Color.orangeMain500 : Color.grayMain2c200)
+				.clipShape(Capsule())
+		}
+		.buttonStyle(.plain)
+		.accessibilityAddTraits(selected ? .isSelected : [])
 	}
 }
 

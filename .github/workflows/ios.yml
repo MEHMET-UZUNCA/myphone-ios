@@ -1,0 +1,55 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -i iphone
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project LinphoneApp.xcodeproj -scheme Linphone -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= ONLY_ACTIVE_ARCH=YES ARCHS=arm64 \
+            > build.log 2>&1 || { grep -E '(error|fatal error):' build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+      - name: Start fake PBX
+        run: |
+          # The app must reach the fake PBX and not the real one
+          echo '127.0.0.1 sip.rockshotel.com' | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo nohup python3 ci/mock_pbx.py > pbx.log 2>&1 &
+      - name: Test on simulator
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][0])")
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/dd/Build/Products/Debug-iphonesimulator/LinphoneApp.app
+          for s in microphone contacts camera; do xcrun simctl privacy "$ID" grant $s com.rockshotel.myphone || true; done
+          xcodebuild test-without-building -project LinphoneApp.xcodeproj -scheme Linphone -derivedDataPath build/dd \
+            -destination "id=$ID" -only-testing:LinphoneAppUITests -resultBundlePath result.xcresult 2>&1 | tail -80
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p out
+          [ -d result.xcresult ] && xcrun xcresulttool export attachments --path result.xcresult --output-path out/screens || true
+          cp build.log pbx.log out/ 2>/dev/null || true
+          cat pbx.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonuc
+          path: out
