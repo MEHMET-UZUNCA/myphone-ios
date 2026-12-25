@@ -46,7 +46,7 @@ class MeetingModel: ObservableObject {
 		meetingDate = Date(timeIntervalSince1970: TimeInterval(confInfo.dateTime))
 		
 		let formatter = DateFormatter()
-		formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+		formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 		startTime = formatter.string(from: meetingDate)
 		endDate = Calendar.current.date(byAdding: .minute, value: Int(confInfo.duration), to: meetingDate)!
 		endTime = formatter.string(from: endDate)

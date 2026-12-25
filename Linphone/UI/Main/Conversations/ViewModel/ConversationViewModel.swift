@@ -2440,15 +2440,15 @@ class ConversationViewModel: ObservableObject {
 		
 		if Calendar.current.isDateInToday(myNSDate) {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 			return formatter.string(from: myNSDate)
 		} else if Calendar.current.isDate(myNSDate, equalTo: .now, toGranularity: .year) {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "dd/MM HH:mm" : "MM/dd h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "dd/MM HH:mm" : "MM/dd h:mm a"
 			return formatter.string(from: myNSDate)
 		} else {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "dd/MM/yy HH:mm" : "MM/dd/yy h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "dd/MM/yy HH:mm" : "MM/dd/yy h:mm a"
 			return formatter.string(from: myNSDate)
 		}
 	}
@@ -2835,7 +2835,7 @@ class ConversationViewModel: ObservableObject {
 				meetingDateTmp = dateFormatter.string(from: dateTmp).capitalized
 				
 				let timeFormatter = DateFormatter()
-				timeFormatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+				timeFormatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 				let timeTmp = timeFormatter.string(from: dateTmp)
 				
 				let timeBisInterval = TimeInterval(timestamp + (Int(duration) * 60))

@@ -115,7 +115,7 @@ class MeetingWaitingRoomViewModel: ObservableObject {
 					let dateTmp = dateFormatter.string(from: date)
 					
 					let timeFormatter = DateFormatter()
-					timeFormatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+					timeFormatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 					let timeTmp = timeFormatter.string(from: date)
 					
 					let timeBisInterval = TimeInterval(conf!.dateTime + (Int(conf!.duration) * 60))

@@ -391,7 +391,7 @@ class AccountDeviceModel: ObservableObject {
 		let dateTmp = Date(timeIntervalSince1970: timeInterval)
 		
 		let dateFormat = DateFormatter()
-		dateFormat.dateFormat = Locale.current.identifier == "fr_FR" ? "dd/MM/YYYY" : "MM/dd/YYYY"
+		dateFormat.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "dd/MM/YYYY" : "MM/dd/YYYY"
 		let date = dateFormat.string(from: dateTmp)
 		
 		let dateFormatBis = DateFormatter()

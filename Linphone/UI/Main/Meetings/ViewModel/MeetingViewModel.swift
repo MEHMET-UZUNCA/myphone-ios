@@ -116,7 +116,7 @@ class MeetingViewModel: ObservableObject {
 	
 	func computeTimeLabels() {
 		let formatter = DateFormatter()
-		formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+		formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 		formatter.timeZone = selectedTimezone
 		fromTime = formatter.string(from: fromDate)
 		toTime = formatter.string(from: toDate)

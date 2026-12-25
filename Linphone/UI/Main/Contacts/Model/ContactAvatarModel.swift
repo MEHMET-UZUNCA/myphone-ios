@@ -220,19 +220,19 @@ class ContactAvatarModel: ObservableObject, Identifiable {
 		
 		if Calendar.current.isDateInToday(myNSDate) {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 			return "Online today at " + formatter.string(from: myNSDate)
 		} else if Calendar.current.isDateInYesterday(myNSDate) {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "HH:mm" : "h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "HH:mm" : "h:mm a"
 			return "Online yesterday at " + formatter.string(from: myNSDate)
 		} else if Calendar.current.isDate(myNSDate, equalTo: .now, toGranularity: .year) {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "dd/MM | HH:mm" : "MM/dd | h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "dd/MM | HH:mm" : "MM/dd | h:mm a"
 			return "Online on " + formatter.string(from: myNSDate)
 		} else {
 			let formatter = DateFormatter()
-			formatter.dateFormat = Locale.current.identifier == "fr_FR" ? "dd/MM/yy | HH:mm" : "MM/dd/yy | h:mm a"
+			formatter.dateFormat = ["fr", "tr"].contains(Locale.current.languageCode) ? "dd/MM/yy | HH:mm" : "MM/dd/yy | h:mm a"
 			return "Online on " + formatter.string(from: myNSDate)
 		}
 	}
