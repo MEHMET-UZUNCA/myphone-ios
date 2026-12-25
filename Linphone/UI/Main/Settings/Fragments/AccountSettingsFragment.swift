@@ -89,12 +89,6 @@ struct AccountSettingsFragment: View {
 						VStack(spacing: 0) {
 							VStack(spacing: 0) {
 								VStack(spacing: 30) {
-									Toggle("account_settings_push_notification_title", isOn: $accountSettingsViewModel.pushNotification)
-										.default_text_style_700(styleSize: 15)
-									
-									Toggle("account_settings_im_encryption_mandatory_title", isOn: $accountSettingsViewModel.imEncryptionMandatory)
-										.default_text_style_700(styleSize: 15)
-									
 									VStack(alignment: .leading) {
 										Text("account_settings_voicemail_uri_title")
 											.default_text_style_700(styleSize: 15)

@@ -433,7 +433,7 @@ class TelecomManager: ObservableObject {
 	func onAccountRegistrationStateChanged(core: Core, account: Account, state: RegistrationState, message: String) {
 		if core.accountList.count == 1 && (state == .Failed || state == .Cleared) {
 			// terminate callkit immediately when registration failed or cleared, supporting single account configuration
-			for call in providerDelegate.uuids {
+			for call in providerDelegate.uuids where !PushCallManager.shared.isPending(uuid: call.value) {
 				let callId = providerDelegate.callInfos[call.value]?.callId
 				if callId != nil {
 					let call = core.getCallByCallid(callId: callId!)
@@ -484,6 +484,10 @@ class TelecomManager: ObservableObject {
 					}
 				}
 			}
+		}
+		
+		if cstate == .IncomingReceived {
+			PushCallManager.shared.onIncomingCall(call: call, callId: callId)
 		}
 		
 		if cstate == .PushIncomingReceived {

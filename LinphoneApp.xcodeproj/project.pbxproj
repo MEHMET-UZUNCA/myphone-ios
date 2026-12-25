@@ -228,6 +228,7 @@
 		D7FC8E4A2EBA12F90080C09D /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D7FC8E492EBA12F90080C09D /* Launch Screen.storyboard */; };
 		A17E00000000000000000005 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A17E00000000000000000002 /* InfoPlist.strings */; };
 		A17E00000000000000000007 /* CompanyDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E00000000000000000006 /* CompanyDirectory.swift */; };
+		A17E00000000000000000009 /* PushCallManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E00000000000000000008 /* PushCallManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -472,6 +473,7 @@
 		A17E00000000000000000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Localizable/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A17E00000000000000000004 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = Localizable/tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		A17E00000000000000000006 /* CompanyDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanyDirectory.swift; sourceTree = "<group>"; };
+		A17E00000000000000000008 /* PushCallManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCallManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -564,6 +566,7 @@
 				C65270F72F879D2700FF248C /* EarlyPushkitDelegate.swift */,
 				662B69D82B25DE18007118BF /* TelecomManager.swift */,
 				662B69DA2B25DE25007118BF /* ProviderDelegate.swift */,
+				A17E00000000000000000008 /* PushCallManager.swift */,
 			);
 			path = TelecomManager;
 			sourceTree = "<group>";
@@ -1571,6 +1574,7 @@
 				D759CB662C3FBE1D00AC35E8 /* StartConversationViewModel.swift in Sources */,
 				D777DBB32AE12C5900565A99 /* ContactsManager.swift in Sources */,
 				A17E00000000000000000007 /* CompanyDirectory.swift in Sources */,
+				A17E00000000000000000009 /* PushCallManager.swift in Sources */,
 				D720E6AD2BAD822000DDFD87 /* ParticipantModel.swift in Sources */,
 				D796F2002B0BB61A0041115F /* ToastViewModel.swift in Sources */,
 				D7C3650A2AF001C300FE6142 /* EditContactFragment.swift in Sources */,

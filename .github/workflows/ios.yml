@@ -10,12 +10,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Versions
         run: |
+          # Project needs Xcode 26, which isn't the default one everywhere
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
           xcodebuild -version
           xcrun simctl list devices available | grep -i iphone
       - name: Build for simulator
@@ -51,5 +57,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sonuc
+          name: sonuc-${{ matrix.os }}
           path: out

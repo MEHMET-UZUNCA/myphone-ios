@@ -20,7 +20,7 @@ import CryptoKit
 import Foundation
 import linphonesw
 
-/// Downloads the company directory from the PBX (see freepbx/myphone/directory.php in MyPhone for Android)
+/// Downloads the company directory from the PBX (see freepbx/module/myphone in MyPhone for Android)
 /// and stores it in a dedicated friend list. That list is persisted by the SDK, so the last known directory
 /// is available offline.
 ///
@@ -48,7 +48,7 @@ final class CompanyDirectory: NSObject {
 
 	private var lastSync = Date.distantPast
 
-	private lazy var session: URLSession = {
+	private(set) lazy var session: URLSession = {
 		let configuration = URLSessionConfiguration.ephemeral
 		configuration.timeoutIntervalForRequest = 10
 		configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -60,6 +60,26 @@ final class CompanyDirectory: NSObject {
 		return core.getFriendListByName(name: friendListName)?.findFriendByRefKey(refKey: refKeyPrefix + number)
 	}
 
+	/// Request to a page of MyPhone module on the PBX. `message` gives what must be signed from the extension & current time.
+	static func signedRequest(account: Account, page: String, message: (String, String) -> String) -> URLRequest? {
+		guard let domain = account.params?.domain, !domain.isEmpty,
+			  let number = account.params?.identityAddress?.username, !number.isEmpty,
+			  let password = account.findAuthInfo()?.password, !password.isEmpty,
+			  let url = URL(string: "http://\(domain)/myphone/\(page)") else { return nil }
+		
+		let time = String(Int(Date().timeIntervalSince1970))
+		let signature = HMAC<SHA256>.authenticationCode(
+			for: Data(message(number, time).utf8),
+			using: SymmetricKey(data: Data(password.utf8))
+		).map { String(format: "%02x", $0) }.joined()
+		
+		var request = URLRequest(url: url)
+		request.setValue(number, forHTTPHeaderField: "X-MyPhone-Extension")
+		request.setValue(time, forHTTPHeaderField: "X-MyPhone-Time")
+		request.setValue(signature, forHTTPHeaderField: "X-MyPhone-Signature")
+		return request
+	}
+	
 	// MARK: - Account events
 
 	func onAccountRegistered(core: Core, account: Account) {
@@ -100,29 +120,17 @@ final class CompanyDirectory: NSObject {
 	/// `completion` is always called, exactly once.
 	private func synchronize(core: Core, completion: @escaping (Bool) -> Void = { _ in }) {
 		guard let account = core.defaultAccount,
-			  let domain = account.params?.domain, !domain.isEmpty,
-			  let number = account.params?.identityAddress?.username, !number.isEmpty,
-			  let password = account.findAuthInfo()?.password, !password.isEmpty,
-			  let url = URL(string: "http://\(domain)/myphone/directory.php") else {
+			  let domain = account.params?.domain,
+			  let number = account.params?.identityAddress?.username,
+			  let request = CompanyDirectory.signedRequest(account: account, page: "directory.php", message: { "\($0):\($1)" }) else {
 			Log.warn("\(CompanyDirectory.TAG) No account with a password available, can't synchronize")
 			completion(false)
 			return
 		}
-
+		
 		lastSync = Date()
-		Log.info("\(CompanyDirectory.TAG) Synchronizing from [\(url)]")
-
-		let time = String(Int(Date().timeIntervalSince1970))
-		let signature = HMAC<SHA256>.authenticationCode(
-			for: Data("\(number):\(time)".utf8),
-			using: SymmetricKey(data: Data(password.utf8))
-		).map { String(format: "%02x", $0) }.joined()
-
-		var request = URLRequest(url: url)
-		request.setValue(number, forHTTPHeaderField: "X-MyPhone-Extension")
-		request.setValue(time, forHTTPHeaderField: "X-MyPhone-Time")
-		request.setValue(signature, forHTTPHeaderField: "X-MyPhone-Signature")
-
+		Log.info("\(CompanyDirectory.TAG) Synchronizing from [\(domain)]")
+		
 		session.dataTask(with: request) { data, response, error in
 			var entries: [Entry]?
 			let status = (response as? HTTPURLResponse)?.statusCode ?? 0

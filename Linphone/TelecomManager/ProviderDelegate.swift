@@ -186,6 +186,7 @@ extension ProviderDelegate: CXProviderDelegate {
 		
 		let uuid = action.callUUID
 		let callId = callInfos[uuid]?.callId
+		PushCallManager.shared.onEnded(uuid: uuid)
 		
 		// remove call infos first, otherwise CXEndCallAction will be called more than onece
 		if callId != nil {
@@ -203,6 +204,10 @@ extension ProviderDelegate: CXProviderDelegate {
 	}
 	
 	func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+		if PushCallManager.shared.answerLater(action) {
+			return
+		}
+		
 		let uuid = action.callUUID
 		let callInfo = callInfos[uuid]
 		let callId = callInfo?.callId ?? ""

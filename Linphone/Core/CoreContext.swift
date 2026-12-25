@@ -192,7 +192,9 @@ class CoreContext: ObservableObject {
 			
 			
 			self.mCore.callkitEnabled = true
-			self.mCore.pushNotificationEnabled = true
+			// See PushCallManager
+			self.mCore.pushNotificationEnabled = false
+			PushCallManager.shared.start()
 			
 			let appGitVersion = AppGitInfo.commit
 			let appGitBranch = AppGitInfo.branch
@@ -428,6 +430,7 @@ class CoreContext: ObservableObject {
 					ContactsManager.shared.fetchContacts()
 					
 					CompanyDirectory.shared.onAccountRegistered(core: core, account: account)
+					PushCallManager.shared.onAccountRegistered(core: core, account: account)
 					
 					if AppServices.corePreferences.publishPresence, let defaultAccountParams = self.mCore.defaultAccount?.params, defaultAccountParams.publishEnabled == false {
 						let params = defaultAccountParams

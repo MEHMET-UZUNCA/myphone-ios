@@ -314,6 +314,7 @@ class AccountModel: ObservableObject {
 	func logout() {
 		CoreContext.shared.doOnCoreQueue { core in
 			Log.info("Account \(self.account.displayName()) has been removed")
+			PushCallManager.shared.forget(account: self.account, config: core.config)
 			core.removeAccountWithData(account: self.account)
 			
 			if let authInfo = self.account.findAuthInfo() {
