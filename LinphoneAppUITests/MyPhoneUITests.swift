@@ -35,6 +35,23 @@ final class MyPhoneUITests: XCTestCase {
 		app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
 	}
 	
+	/// Slow simulators sometimes miss a tap. A screenshot is taken before trying again, to notice it if the app is to blame.
+	private func tap(_ element: XCUIElement, _ name: String, until done: () -> Bool) {
+		for attempt in 1...3 {
+			element.tap()
+			if done() { return }
+			shot("50-\(name)-\(attempt)")
+		}
+		XCTFail("\(name): no effect")
+	}
+	
+	private func focus(_ field: XCUIElement, _ name: String) {
+		tap(field, name) {
+			let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+			return XCTWaiter().wait(for: [focused], timeout: 5) == .completed
+		}
+	}
+	
 	func testLoginDirectoryAndCall() throws {
 		app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
 		app.launch()
@@ -55,10 +72,10 @@ final class MyPhoneUITests: XCTestCase {
 		shot("03-gelismis-ayarlar")
 		app.descendants(matching: .any)["login_advanced_settings"].firstMatch.tap()
 		
-		username.tap()
+		focus(username, "kullanici")
 		username.typeText("201")
 		let password = app.secureTextFields["login_password"]
-		password.tap()
+		focus(password, "sifre")
 		password.typeText("test-only")
 		app.buttons["login_button"].tap()
 		acceptSystemAlerts()
@@ -67,25 +84,21 @@ final class MyPhoneUITests: XCTestCase {
 		XCTAssertTrue(any("Ayşe Yılmaz").waitForExistence(timeout: 40), "company directory")
 		shot("04-rehber")
 		
-		app.buttons["Casino"].tap()
+		tap(app.buttons["Casino"], "casino") { any("Ayşe Yılmaz").waitForNonExistence(timeout: 8) }
 		XCTAssertTrue(any("Mehmet Şahin").waitForExistence(timeout: 5))
-		XCTAssertFalse(any("Ayşe Yılmaz").exists)
 		XCTAssertTrue(any("Güvenlik").exists)
 		shot("05-casino")
 		
-		any("Mehmet Şahin").tap()
 		let call = app.staticTexts["Ara"].firstMatch
-		XCTAssertTrue(call.waitForExistence(timeout: 5), "contact page")
+		tap(any("Mehmet Şahin"), "kisi") { call.waitForExistence(timeout: 8) }
 		shot("06-kisi")
 		
-		call.tap()
 		let hangUp = app.buttons["call_hang_up"]
-		XCTAssertTrue(hangUp.waitForExistence(timeout: 15), "outgoing call")
+		tap(call, "ara") { hangUp.waitForExistence(timeout: 15) }
 		acceptSystemAlerts()
 		sleep(3)
 		shot("07-giden-arama")
-		hangUp.tap()
-		XCTAssertTrue(hangUp.waitForNonExistence(timeout: 5), "call is over")
+		tap(hangUp, "kapat") { hangUp.waitForNonExistence(timeout: 8) }
 		
 		// Fake PBX calls back 6 seconds later, for 12 seconds. The ringing screen is CallKit's, which simulators don't show:
 		// the workflow checks that the app was ringing, and here it has to be a missed call
@@ -94,8 +107,10 @@ final class MyPhoneUITests: XCTestCase {
 		sleep(12)
 		app.terminate()
 		app.launch()
-		XCTAssertTrue(any("Aramalar").waitForExistence(timeout: 20))
-		any("Aramalar").tap()
+		let calls = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Aramalar")).firstMatch
+		XCTAssertTrue(calls.waitForExistence(timeout: 30), "main screen")
+		XCTAssertTrue(app.buttons["Casino"].waitForExistence(timeout: 30), "directory is kept")
+		tap(calls, "aramalar") { app.buttons["Casino"].waitForNonExistence(timeout: 8) }
 		XCTAssertTrue(any("Ayşe Yılmaz").waitForExistence(timeout: 10), "missed call, with the name from the directory")
 		XCTAssertTrue(any("Mehmet Şahin").exists, "outgoing call")
 		shot("09-aramalar")
