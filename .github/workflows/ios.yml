@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [macos-15]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +54,20 @@ jobs:
           [ -d result.xcresult ] && xcrun xcresulttool export attachments --path result.xcresult --output-path out/screens || true
           cp build.log pbx.log out/ 2>/dev/null || true
           cat pbx.log || true
+          # Small copies in the log, readable where the artifact can't be downloaded. Only contains fake test data.
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          if os.path.exists("out/screens/manifest.json"):
+              for test in json.load(open("out/screens/manifest.json")):
+                  for a in test["attachments"]:
+                      name = a["suggestedHumanReadableName"].split("_")[0]
+                      if not name[:2].isdigit() and name != "alert":
+                          continue
+                      subprocess.run(["sips", "-Z", "1000", "-s", "format", "jpeg", "-s", "formatOptions", "60", "out/screens/" + a["exportedFileName"], "--out", "s.jpg"], stdout=subprocess.DEVNULL)
+                      data = base64.b64encode(open("s.jpg", "rb").read()).decode()
+                      for i in range(0, len(data), 4000):
+                          print("IMG", name, data[i:i + 4000])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

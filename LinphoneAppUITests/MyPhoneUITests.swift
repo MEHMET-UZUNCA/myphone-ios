@@ -69,7 +69,24 @@ final class MyPhoneUITests: XCTestCase {
 		shot("05-casino")
 		
 		any("Mehmet Şahin").tap()
-		sleep(2)
+		let call = app.staticTexts["Ara"].firstMatch
+		XCTAssertTrue(call.waitForExistence(timeout: 5), "contact page")
 		shot("06-kisi")
+		
+		call.tap()
+		let hangUp = app.buttons["call_hang_up"]
+		XCTAssertTrue(hangUp.waitForExistence(timeout: 15), "outgoing call")
+		acceptSystemAlerts()
+		sleep(3)
+		shot("07-giden-arama")
+		hangUp.tap()
+		XCTAssertTrue(hangUp.waitForNonExistence(timeout: 5), "call is over")
+		
+		// Fake PBX calls back 6 seconds later. It can't be answered here: that's done with CallKit, missing on simulators
+		XCTAssertTrue(hangUp.waitForExistence(timeout: 30), "incoming call")
+		shot("08-gelen-arama")
+		hangUp.tap()
+		sleep(3)
+		shot("09-son")
 	}
 }

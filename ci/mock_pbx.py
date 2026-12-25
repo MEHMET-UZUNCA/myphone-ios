@@ -42,11 +42,27 @@ def sip(port=1453):
             rtp.sendto(d, a)
     threading.Thread(target=echo, daemon=True).start()
 
+    contact = [None]
+
+    def call_back():
+        (uri, target) = contact[0]
+        body = "\r\n".join(["v=0", "o=mock 2 2 IN IP4 127.0.0.1", "s=mock", "c=IN IP4 127.0.0.1", "t=0 0", f"m=audio {rtp.getsockname()[1]} RTP/AVP 0", "a=rtpmap:0 PCMU/8000", ""])
+        s.sendto("\r\n".join([f"INVITE {uri} SIP/2.0", f"Via: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKback;rport", "Max-Forwards: 70",
+                               'From: "Resepsiyon" <sip:210@127.0.0.1>;tag=back', f"To: <sip:{USER}@sip.rockshotel.com>", "Call-ID: back-1", "CSeq: 1 INVITE",
+                               f"Contact: <sip:127.0.0.1:{port}>", "Content-Type: application/sdp", f"Content-Length: {len(body)}", "", body]).encode(), target)
+        print("SIP calling back", flush=True)
+
     while True:
         data, addr = s.recvfrom(65535)
         text = data.decode("utf-8", "replace")
         first = text.split("\r\n", 1)[0]
         method = first.split(" ")[0]
+        if method.startswith("SIP/") and "back-1" in text:
+            print("SIP call back <-", first, flush=True)
+            if not first.startswith("SIP/2.0 1"):
+                to = re.search(r"(?im)^(?:To|t)\s*: (.*?)\r$", text)[1]
+                s.sendto((f"ACK {contact[0][0]} SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKback;rport\r\nMax-Forwards: 70\r\n"
+                          f'From: "Resepsiyon" <sip:210@127.0.0.1>;tag=back\r\nTo: {to}\r\nCall-ID: back-1\r\nCSeq: 1 ACK\r\nContent-Length: 0\r\n\r\n').encode(), addr)
         if not text.strip() or method.startswith("SIP/"):
             continue
         get = lambda h: re.findall(rf"(?im)^{h}\s*:\s*(.*?)\r$", text)
@@ -73,6 +89,9 @@ def sip(port=1453):
                 reply(code, reason, [f'{h}: Digest realm="{REALM}",nonce="{NONCE}",algorithm=MD5,qop="auth"'])
                 continue
         if method == "REGISTER":
+            uri = re.search(r"<(.*?)>", (get("Contact") or get("m") or [""])[0])
+            if uri:
+                contact[0] = (uri[1], addr)
             reply(200, "OK", [f"Contact: {c}" for c in (get("Contact") or get("m"))] + ["Expires: 300"])
         elif method == "INVITE":
             reply(100, "Trying", tag=False)
@@ -83,6 +102,8 @@ def sip(port=1453):
             reply(200, "OK", ["Contact: <sip:127.0.0.1:1453>", "Content-Type: application/sdp"], sdp)
         elif method != "ACK":
             reply(200, "OK")
+            if method == "BYE" and contact[0]:
+                threading.Timer(6, call_back).start()
 
 
 if __name__ == "__main__":
