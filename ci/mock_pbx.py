@@ -13,7 +13,7 @@ CONTACTS = [
 
 def print(*args, flush=True):
     # In one go, as several threads do it
-    sys.stdout.write(" ".join(map(str, args)) + "\n")
+    sys.stdout.write(" ".join(map(str, args)) + time.strftime("  %T\n"))
     sys.stdout.flush()
 
 

@@ -346,6 +346,18 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 		action.uuid == testAction
 	}
 	
+	/// CallKit does it once the app says that the call is answered
+	private func activateAudio(once action: CXAction, delegate: ProviderDelegate) {
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+			guard action.isComplete else {
+				self.activateAudio(once: action, delegate: delegate)
+				return
+			}
+			try? AVAudioSession.sharedInstance().setActive(true)
+			delegate.provider(delegate.provider, didActivate: AVAudioSession.sharedInstance())
+		}
+	}
+	
 	func onTestPush(_ payload: [AnyHashable: Any]) {
 		guard let data = payload["myphone"] as? [String: Any], let action = data["test"] as? String else { return }
 		PushCallManager.isTesting = true
@@ -362,11 +374,9 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 				let delegate: ProviderDelegate = TelecomManager.shared.providerDelegate
 				Log.info("\(PushCallManager.TAG) [Test] User: \(action) [\(id)]")
 				if action == "answer" {
-					delegate.provider(delegate.provider, perform: CXAnswerCallAction(call: uuid))
-					DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-						try? AVAudioSession.sharedInstance().setActive(true)
-						delegate.provider(delegate.provider, didActivate: AVAudioSession.sharedInstance())
-					}
+					let answer = CXAnswerCallAction(call: uuid)
+					delegate.provider(delegate.provider, perform: answer)
+					self.activateAudio(once: answer, delegate: delegate)
 				} else if action == "decline" {
 					let end = CXEndCallAction(call: uuid)
 					self.testAction = end.uuid

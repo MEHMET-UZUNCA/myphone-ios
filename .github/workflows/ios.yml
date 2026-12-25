@@ -54,8 +54,10 @@ jobs:
         run: |
           ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v if x['state']=='Booted'][0])")
           xcrun simctl spawn "$ID" log stream --level debug --predicate 'process == "MyPhone" OR process == "LinphoneApp"' > app.log 2>&1 &
-          R=0; bash ci/test_push.sh "$ID" pbx.log || R=1
+          R=0; bash ci/test_push.sh "$ID" pbx.log app.log || R=1
           grep -E 'Push Call Manager|CallKit|onEnterForegroundOrBackground|audio session|AppDelegate|background push|push notifications|push token|remote notification' app.log | cut -c1-330 | tail -150
+          echo "All the app does with call 1005"
+          sed -nE '/Incoming call \[1005\]/,/Call \[1005\] (received|was never)/p' app.log | grep -E 'rockshotel|belle-sip|RunningBoard|assertion|ackground' | cut -c12-28,60-330 | head -220
           ls ~/Library/Logs/DiagnosticReports | tail -5
           exit $R
       - name: Collect screenshots
