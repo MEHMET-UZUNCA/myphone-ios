@@ -49,12 +49,21 @@ jobs:
             -destination "id=$ID" -only-testing:LinphoneAppUITests -parallel-testing-enabled NO -resultBundlePath result.xcresult 2>&1 | tail -80
           grep -q "SIP call back <- SIP/2.0 180" pbx.log
           grep -q "SIP call back <- SIP/2.0 487" pbx.log
+      - name: Test calls when the app is closed
+        if: always()
+        run: |
+          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v if x['state']=='Booted'][0])")
+          xcrun simctl spawn "$ID" log stream --level debug --predicate 'process == "MyPhone" OR process == "LinphoneApp"' > app.log 2>&1 &
+          R=0; bash ci/test_push.sh "$ID" pbx.log || R=1
+          grep -E 'Push Call Manager|CallKit|onEnterForegroundOrBackground|audio session|AppDelegate|background push' app.log | cut -c1-330 | tail -150
+          ls ~/Library/Logs/DiagnosticReports | tail -5
+          exit $R
       - name: Collect screenshots
         if: always()
         run: |
           mkdir -p out
           [ -d result.xcresult ] && xcrun xcresulttool export attachments --path result.xcresult --output-path out/screens || true
-          cp build.log pbx.log out/ 2>/dev/null || true
+          cp build.log pbx.log app.log out/ 2>/dev/null || true
           cat pbx.log || true
           [ -d result.xcresult ] && xcrun xcresulttool get test-results summary --path result.xcresult | grep -A3 failureText || true
           # Small copies in the log, readable where the artifact can't be downloaded. Only contains fake test data.
@@ -70,9 +79,31 @@ jobs:
                       data = base64.b64encode(open("s.jpg", "rb").read()).decode()
                       for i in range(0, len(data), 4000):
                           print("IMG", name, data[i:i + 4000])
+          for f in sorted(os.listdir("out")):
+              if f.startswith("push-"):
+                  subprocess.run(["sips", "-Z", "1000", "-s", "format", "jpeg", "-s", "formatOptions", "60", "out/" + f, "--out", "s.jpg"], stdout=subprocess.DEVNULL)
+                  data = base64.b64encode(open("s.jpg", "rb").read()).decode()
+                  for i in range(0, len(data), 4000):
+                      print("IMG", f[:-4], data[i:i + 4000])
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sonuc-${{ matrix.os }}
           path: out
+  device:
+    # Same as what is installed on real phones, without the signature
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          xcodebuild build -project LinphoneApp.xcodeproj -scheme Linphone -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM= \
+            > build.log 2>&1 || { grep -E '(error|fatal error):' build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+          A=$(ls -d build/dd/Build/Products/Release-iphoneos/*.app | head -1)
+          for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString MinimumOSVersion UIBackgroundModes; do echo "$k: $(/usr/libexec/PlistBuddy -c "Print $k" "$A/Info.plist" | tr '\n' ' ')"; done
+          ls "$A/PlugIns" 2>/dev/null || echo "No extension"; du -sh "$A"; lipo -archs "$A/LinphoneApp"

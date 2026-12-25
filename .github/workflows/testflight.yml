@@ -1,0 +1,47 @@
+# Sends the app to TestFlight. Started by hand (Actions > TestFlight > Run workflow), once these secrets are set in
+# Settings > Secrets and variables > Actions: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (see README.md)
+name: TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in TEAM KEY_ID ISSUER P8; do [ -n "${!v}" ] || { echo "::error::A secret is missing: $v"; exit 1; }; done
+          umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/key.p8"
+      - name: Archive
+        run: |
+          set -o pipefail
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$X"
+          xcodebuild archive -project LinphoneApp.xcodeproj -scheme Linphone -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/MyPhone.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -40; tail -40 build.log; exit 1; }
+      - name: Send
+        run: |
+          cat > export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/MyPhone.xcarchive -exportPath build/export -exportOptionsPlist export.plist \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

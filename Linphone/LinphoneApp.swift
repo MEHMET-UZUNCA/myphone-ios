@@ -57,12 +57,22 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 			NotificationCenter.default.post(name: accountTokenNotification, object: nil, userInfo: ["token": creationToken])
 		}
 		
+#if DEBUG && targetEnvironment(simulator)
+		PushCallManager.shared.onTestPush(userInfo)
+#endif
 		completionHandler(UIBackgroundFetchResult.newData)
 	}
 					 
 	func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
 		// Set up notifications
 		UNUserNotificationCenter.current().delegate = self
+#if DEBUG && targetEnvironment(simulator)
+		application.registerForRemoteNotifications()
+		if let json = ProcessInfo.processInfo.environment["MYPHONE_TEST_PUSH"],
+		   let payload = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] {
+			PushCallManager.shared.onTestPush(payload)
+		}
+#endif
 
 		return true
 	}
@@ -156,15 +166,15 @@ struct LinphoneApp: App {
 
 	@State private var configAvailable = AppServices.configIfAvailable != nil
 	private let earlyPushDelegate = EarlyPushkitDelegate()
-	private let voipRegistry = PKPushRegistry(queue: coreQueue)
 
 	init() {
 #if DEBUG
 		LinphoneApp.applyUITestMDMConfigIfNeeded()
 #endif
 		if !configAvailable {
-			voipRegistry.delegate = earlyPushDelegate
-			voipRegistry.desiredPushTypes = [.voIP]
+			// Until PushCallManager replaces it
+			PushCallManager.registry.delegate = earlyPushDelegate
+			PushCallManager.registry.desiredPushTypes = [.voIP]
 			waitForConfig()
 		} else {
 			let _ = CoreContext.shared

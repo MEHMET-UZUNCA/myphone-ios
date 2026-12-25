@@ -56,22 +56,36 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	// CallKit uses main queue while everything else runs on core queue
 	private let lock = NSLock()
 	private var pendingCalls: [String: PendingCall] = [:]
-	private var registry: PKPushRegistry?
+	private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 	private var token: String?
 	
+	/// The only one of the app: EarlyPushkitDelegate uses it until the phone is unlocked for the first time after a reboot
+	static let registry = PKPushRegistry(queue: coreQueue)
+	
+	/// Must be called on core queue
 	func start() {
-		guard registry == nil else { return }
-		let registry = PKPushRegistry(queue: coreQueue)
+		let registry = PushCallManager.registry
 		registry.delegate = self
 		registry.desiredPushTypes = [.voIP]
-		self.registry = registry
+		if let known = registry.pushToken(for: .voIP) {
+			token = hexadecimal(known)
+		}
+	}
+	
+	/// True while a displayed call hasn't been received yet, core must be kept running
+	var isWaitingForCall: Bool {
+		lock.withLock { !pendingCalls.isEmpty }
+	}
+	
+	private func hexadecimal(_ data: Data) -> String {
+		data.map { String(format: "%02x", $0) }.joined()
 	}
 	
 	// MARK: - PushKit
 	
 	func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
 		Log.info("\(PushCallManager.TAG) Push token received")
-		token = pushCredentials.token.map { String(format: "%02x", $0) }.joined()
+		token = hexadecimal(pushCredentials.token)
 		CoreContext.shared.doOnCoreQueue { core in
 			self.sendToken(core: core)
 		}
@@ -83,7 +97,11 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 		for type: PKPushType,
 		completion: @escaping () -> Void
 	) {
-		let data = payload.dictionaryPayload["myphone"] as? [String: Any]
+		onPush(payload.dictionaryPayload, completion: completion)
+	}
+	
+	private func onPush(_ payload: [AnyHashable: Any], completion: @escaping () -> Void) {
+		let data = payload["myphone"] as? [String: Any]
 		let id = (data?["id"] as? String) ?? UUID().uuidString
 		let number = (data?["number"] as? String) ?? ""
 		let givenName = (data?["name"] as? String) ?? ""
@@ -92,6 +110,7 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 		
 		let pending = PendingCall(uuid: UUID(), name: name)
 		lock.withLock { pendingCalls[id] = pending }
+		keepRunning()
 		
 		let telecomManager = TelecomManager.shared
 		let callId = PushCallManager.callIdPrefix + id
@@ -159,10 +178,12 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	}
 	
 	/// Attaches a SIP call to the one already displayed by CallKit. Must be called on core queue, before anything else is done with it.
-	func onIncomingCall(call: Call, callId: String) {
+	/// Returns false if user has already declined it: it must not be displayed again.
+	func onIncomingCall(call: Call, callId: String) -> Bool {
 		guard let id = call.remoteParams?.getCustomHeader(headerName: "X-MyPhone-Call"), !id.isEmpty,
-			  let pending = lock.withLock({ pendingCalls.removeValue(forKey: id) }) else { return }
+			  let pending = lock.withLock({ pendingCalls.removeValue(forKey: id) }) else { return true }
 		Log.info("\(PushCallManager.TAG) Call [\(id)] received")
+		stopKeepingRunning()
 		
 		let providerDelegate = TelecomManager.shared.providerDelegate
 		providerDelegate.uuids.removeValue(forKey: PushCallManager.callIdPrefix + id)
@@ -172,7 +193,7 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 			coreQueue.async {
 				try? call.decline(reason: .Declined)
 			}
-			return
+			return false
 		}
 		
 		providerDelegate.callInfos[pending.uuid] = CallInfo.newIncomingCallInfo(callId: callId)
@@ -182,6 +203,31 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 				providerDelegate.provider(providerDelegate.provider, perform: action)
 			}
 		}
+		return true
+	}
+	
+	// iOS may suspend the app while it is registering
+	private func keepRunning() {
+		DispatchQueue.main.async {
+			guard self.backgroundTask == .invalid else { return }
+			self.backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Incoming call") {
+				self.endBackgroundTask()
+			}
+		}
+	}
+	
+	private func stopKeepingRunning() {
+		DispatchQueue.main.async {
+			if !self.isWaitingForCall {
+				self.endBackgroundTask()
+			}
+		}
+	}
+	
+	private func endBackgroundTask() {
+		guard backgroundTask != .invalid else { return }
+		UIApplication.shared.endBackgroundTask(backgroundTask)
+		backgroundTask = .invalid
 	}
 	
 	func isPending(uuid: UUID) -> Bool {
@@ -220,11 +266,11 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 		}
 		
 		DispatchQueue.main.async {
-			TelecomManager.shared.callInProgress = TelecomManager.shared.callInProgress && CoreContext.shared.mCore.callsNb > 0
 			if UIApplication.shared.applicationState == .background {
 				CoreContext.shared.onEnterBackground()
 			}
 		}
+		stopKeepingRunning()
 	}
 	
 	private func notifyMissedCall(name: String) {
@@ -286,4 +332,35 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 			completion(status == 200)
 		}.resume()
 	}
+	
+#if DEBUG && targetEnvironment(simulator)
+	// MARK: - Automated tests
+	
+	/// Simulators don't have VoIP pushes & CallKit has no screen there: ci/test_push.sh sends an usual background push instead,
+	/// which also says what the user does. Everything else is the same as on a real phone.
+	static var isTesting = false
+	
+	func onTestPush(_ payload: [AnyHashable: Any]) {
+		guard let data = payload["myphone"] as? [String: Any], let action = data["test"] as? String else { return }
+		PushCallManager.isTesting = true
+		coreQueue.async {
+			if let token = data["token"] as? String {
+				self.token = token
+				CoreContext.shared.mCore.config?.setString(section: "app", key: "push_token_sent", value: "")
+			}
+			self.onPush(payload) { Log.info("\(PushCallManager.TAG) [Test] CallKit has displayed the call") }
+			guard let id = data["id"] as? String, let uuid = self.lock.withLock({ self.pendingCalls[id]?.uuid }) else { return }
+			let delay = (data["after"] as? Double) ?? 3
+			DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+				let callAction: CXCallAction
+				switch action {
+				case "answer": callAction = CXAnswerCallAction(call: uuid)
+				case "decline": callAction = CXEndCallAction(call: uuid)
+				default: return
+				}
+				TelecomManager.shared.requestTransaction(CXTransaction(action: callAction), action: "[Test] \(action)")
+			}
+		}
+	}
+#endif
 }

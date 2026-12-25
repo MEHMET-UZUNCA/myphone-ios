@@ -552,6 +552,10 @@ class CoreContext: ObservableObject {
 
 	func onEnterBackground() {
 		coreQueue.async {
+			guard !PushCallManager.shared.isWaitingForCall else {
+				Log.info("[onEnterForegroundOrBackground] Skipped stop: an incoming call is about to be received")
+				return
+			}
 			Log.info("[onEnterForegroundOrBackground] Entering background, un-PUBLISHING presence info")
 			
 			self.updatePresence(core: self.mCore, presence: .Offline)

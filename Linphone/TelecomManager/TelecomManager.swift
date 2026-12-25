@@ -415,6 +415,8 @@ class TelecomManager: ObservableObject {
 	static func callKitEnabled(core: Core) -> Bool {
 #if !targetEnvironment(simulator)
 		return core.callkitEnabled
+#elseif DEBUG
+		return PushCallManager.isTesting
 #else
 		return false
 #endif
@@ -486,8 +488,8 @@ class TelecomManager: ObservableObject {
 			}
 		}
 		
-		if cstate == .IncomingReceived {
-			PushCallManager.shared.onIncomingCall(call: call, callId: callId)
+		if cstate == .IncomingReceived && !PushCallManager.shared.onIncomingCall(call: call, callId: callId) {
+			return
 		}
 		
 		if cstate == .PushIncomingReceived {

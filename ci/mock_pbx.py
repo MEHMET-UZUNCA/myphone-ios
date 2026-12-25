@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tiny fake PBX used by automated tests only: SIP registrar + answers calls (UDP 1453), and company directory (HTTP 80)."""
-import hashlib, hmac, json, re, socket, threading, time
+import hashlib, hmac, json, re, socket, sys, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 USER, PASSWORD, REALM, NONCE = "201", "test-only", "asterisk", "0123456789abcdef"
@@ -9,6 +9,14 @@ CONTACTS = [
     ("211", "Çağrı Demir", "Otel", "Resepsiyon"), ("220", "Fatma Kaya", "Otel", "Kat Hizmetleri"),
     ("301", "Mehmet Şahin", "Casino", "Kasa"), ("302", "İpek Aydın", "Casino", "Kasa"), ("310", "Umut Çelik", "Casino", "Güvenlik"),
 ]
+
+
+def print(*args, flush=True):
+    # In one go, as several threads do it
+    sys.stdout.write(" ".join(map(str, args)) + "\n")
+    sys.stdout.flush()
+
+
 md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
 
 
@@ -26,6 +34,18 @@ class Directory(BaseHTTPRequestHandler):
         self.wfile.write(body)
         print("DIRECTORY", "OK" if ok else "REFUSED", flush=True)
 
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+        form = dict(p.partition("=")[::2] for p in body.split("&"))
+        ext, ts = self.headers.get("X-MyPhone-Extension", ""), self.headers.get("X-MyPhone-Time", "0")
+        good = hmac.new(PASSWORD.encode(), f"push:{ext}:{ts}:{form.get('environment')}:{form.get('token')}".encode(), hashlib.sha256).hexdigest()
+        ok = self.path == "/myphone/push-token.php" and ext == USER and hmac.compare_digest(good, self.headers.get("X-MyPhone-Signature", ""))
+        self.send_response(200 if ok else 401)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+        print("TOKEN", "OK" if ok else "REFUSED", form.get("environment"), form.get("token", "")[:8], flush=True)
+
     def log_message(self, *a):
         pass
 
@@ -36,9 +56,12 @@ def sip(port=1453):
     rtp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     rtp.bind(("0.0.0.0", 0))
 
+    received = [0]
+
     def echo():
         while True:
             d, a = rtp.recvfrom(2048)
+            received[0] += 1
             rtp.sendto(d, a)
     threading.Thread(target=echo, daemon=True).start()
 
@@ -56,11 +79,51 @@ def sip(port=1453):
             'From: "Resepsiyon" <sip:210@127.0.0.1>;tag=back', f"To: <sip:{USER}@sip.rockshotel.com>", "Call-ID: back-1", "CSeq: 1 CANCEL",
             "Content-Length: 0", "", ""]).encode(), target)).start()
 
+    # What MyPhone module does on the real PBX: the app has registered again with the id of the call (;mp=<id>), which is sent to it.
+    # Last digit of the id: 9 never sends the call (caller has hung up), 5 sends it 4 seconds later
+    woken = {}
+
+    def wake(call, uri, target):
+        print("WAKE", call, "registered", flush=True)
+        if call.endswith("9"):
+            return
+        time.sleep(4 if call.endswith("5") else 0.2)
+        body = "\r\n".join(["v=0", "o=mock 3 3 IN IP4 127.0.0.1", "s=mock", "c=IN IP4 127.0.0.1", "t=0 0", f"m=audio {rtp.getsockname()[1]} RTP/AVP 0", "a=rtpmap:0 PCMU/8000", ""])
+        s.sendto("\r\n".join([f"INVITE {uri} SIP/2.0", f"Via: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKwake{call};rport", "Max-Forwards: 70",
+                               f'From: "Ayşe Yılmaz" <sip:210@127.0.0.1>;tag=wake', f"To: <sip:{USER}@sip.rockshotel.com>", f"Call-ID: wake-{call}", "CSeq: 1 INVITE",
+                               f"X-MyPhone-Call: {call}", f"Contact: <sip:127.0.0.1:{port}>", "Content-Type: application/sdp", f"Content-Length: {len(body.encode())}", "", body]).encode(), target)
+
+    def answered(call, uri, target, to):
+        before = received[0]
+        time.sleep(4)
+        print("WAKE", call, "RTP", "received" if received[0] - before > 50 else f"MISSING ({received[0] - before})", flush=True)
+        s.sendto((f"BYE {uri} SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:{port};branch=z9hG4bKbye{call};rport\r\nMax-Forwards: 70\r\n"
+                  f"From: <sip:210@127.0.0.1>;tag=wake\r\nTo: {to}\r\nCall-ID: wake-{call}\r\nCSeq: 2 BYE\r\nContent-Length: 0\r\n\r\n").encode(), target)
+
+    def on_wake_reply(first, text, addr):
+        call = re.search(r"wake-(\d+)", text)[1]
+        print("WAKE", call, "<-", first, flush=True)
+        if first.startswith("SIP/2.0 1") or " BYE" in re.search(r"(?im)^CSeq.*$", text)[0]:
+            return
+        to = re.search(r"(?im)^(?:To|t)\s*: (.*?)\r$", text)[1]
+        ok = first.startswith("SIP/2.0 200")
+        contact_ = re.search(r"(?im)^(?:Contact|m)\s*:.*?<(.*?)>", text)
+        uri = contact_[1] if contact_ else woken[call][0]
+        branch = f"z9hG4bKack{call}" if ok else f"z9hG4bKwake{call}"
+        s.sendto((f"ACK {uri} SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:{port};branch={branch};rport\r\nMax-Forwards: 70\r\n"
+                  f"From: <sip:210@127.0.0.1>;tag=wake\r\nTo: {to}\r\nCall-ID: wake-{call}\r\nCSeq: 1 ACK\r\nContent-Length: 0\r\n\r\n").encode(), addr)
+        if ok and not woken[call][2]:
+            woken[call][2] = True
+            threading.Thread(target=answered, args=(call, uri, addr, to), daemon=True).start()
+
     while True:
         data, addr = s.recvfrom(65535)
         text = data.decode("utf-8", "replace")
         first = text.split("\r\n", 1)[0]
         method = first.split(" ")[0]
+        if method.startswith("SIP/") and "wake-" in text:
+            on_wake_reply(first, text, addr)
+            continue
         if method.startswith("SIP/") and "back-1" in text and "CANCEL" in text:
             continue
         if method.startswith("SIP/") and "back-1" in text:
@@ -98,6 +161,13 @@ def sip(port=1453):
             uri = re.search(r"<(.*?)>", (get("Contact") or get("m") or [""])[0])
             if uri:
                 contact[0] = (uri[1], addr)
+                call = re.search(r";mp=(\d+)", uri[1])
+                expired = re.search(r"(?i)expires[=:]\s*0\b", text)
+                if call and call[1] not in woken and not expired:
+                    woken[call[1]] = [uri[1], addr, False]
+                    threading.Thread(target=wake, args=(call[1], uri[1], addr), daemon=True).start()
+                if expired:
+                    print("SIP unregistered", flush=True)
             reply(200, "OK", [f"Contact: {c}" for c in (get("Contact") or get("m"))] + ["Expires: 300"])
         elif method == "INVITE":
             reply(100, "Trying", tag=False)
