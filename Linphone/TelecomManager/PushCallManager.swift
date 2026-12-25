@@ -218,6 +218,10 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	}
 	
 	private func stopKeepingRunning() {
+#if DEBUG && targetEnvironment(simulator)
+		// Calls displayed by CallKit keep the app running, but simulators end them at once
+		if PushCallManager.isTesting { return }
+#endif
 		DispatchQueue.main.async {
 			if !self.isWaitingForCall {
 				self.endBackgroundTask()
@@ -361,6 +365,12 @@ final class PushCallManager: NSObject, PKPushRegistryDelegate {
 	func onTestPush(_ payload: [AnyHashable: Any]) {
 		guard let data = payload["myphone"] as? [String: Any], let action = data["test"] as? String else { return }
 		PushCallManager.isTesting = true
+		// Gaps in the log show when the app was suspended
+		for second in 1...30 {
+			DispatchQueue.main.asyncAfter(deadline: .now() + Double(second)) {
+				Log.info("\(PushCallManager.TAG) [Test] Still running after \(second) s")
+			}
+		}
 		coreQueue.async {
 			if let token = data["token"] as? String {
 				self.token = token

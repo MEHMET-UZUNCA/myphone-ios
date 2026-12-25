@@ -56,8 +56,8 @@ jobs:
           xcrun simctl spawn "$ID" log stream --level debug --predicate 'process == "MyPhone" OR process == "LinphoneApp"' > app.log 2>&1 &
           R=0; bash ci/test_push.sh "$ID" pbx.log app.log || R=1
           grep -E 'Push Call Manager|CallKit|onEnterForegroundOrBackground|audio session|AppDelegate|background push|push notifications|push token|remote notification' app.log | cut -c1-330 | tail -150
-          echo "All the app does with call 1005"
-          sed -nE '/Incoming call \[1005\]/,/Call \[1005\] (received|was never)/p' app.log | grep -E 'rockshotel|belle-sip|RunningBoard|assertion|ackground' | cut -c12-28,60-330 | head -220
+          echo "All the app does with calls 1011 & 1005"
+          for N in 1011 1005; do sed -nE "/Incoming call \[$N\]/,/Entering background/p" app.log | grep -E 'rockshotel.myphone\]|mediastreamer.*(ession|ound)|Call.*moving|moving from state|assertion.*(xpir|nvalid)|suspend' | cut -c12-28,90-300 | head -90; done
           ls ~/Library/Logs/DiagnosticReports | tail -5
           exit $R
       - name: Collect screenshots
