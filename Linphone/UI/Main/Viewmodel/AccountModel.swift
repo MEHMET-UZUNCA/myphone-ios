@@ -142,15 +142,19 @@ class AccountModel: ObservableObject {
 		let photoAvatarModelKey = usernaneAvatarTmp
 		
 		if !photoAvatarModelKey.isEmpty {
-			if preferences.object(forKey: photoAvatarModelKey) == nil {
+			// Initials of user's name once it is known from the directory, first digit of the extension until then
+			let names = displayNameTmp.split(separator: " ").map(String.init)
+			let firstName = names.first ?? usernaneAvatarTmp
+			let lastName = names.count > 1 ? names[1] : ""
+			let prefix = firstName == usernaneAvatarTmp ? "-default" : "-default-\(firstName.prefix(1))\(lastName.prefix(1))"
+			let saved = preferences.string(forKey: photoAvatarModelKey)
+			if saved == nil || (saved!.contains("-default") && saved != usernaneAvatarTmp + prefix + ".png") {
 				self.saveImage(
-					image: ContactsManager.shared.textToImage(
-						firstName: usernaneAvatarTmp, lastName: ""),
+					image: ContactsManager.shared.textToImage(firstName: firstName, lastName: lastName),
 					name: usernaneAvatarTmp,
-					prefix: "-default")
-			} else {
-				photoAvatarModelTmp = preferences.string(forKey: photoAvatarModelKey)!
+					prefix: prefix)
 			}
+			photoAvatarModelTmp = saved ?? ""
 			
 			DispatchQueue.main.async { [self] in
 				switch state {
