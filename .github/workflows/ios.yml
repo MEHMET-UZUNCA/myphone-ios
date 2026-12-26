@@ -109,3 +109,20 @@ jobs:
           A=$(ls -d build/dd/Build/Products/Release-iphoneos/*.app | head -1)
           for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString MinimumOSVersion UIBackgroundModes; do echo "$k: $(/usr/libexec/PlistBuddy -c "Print $k" "$A/Info.plist" | tr '\n' ' ')"; done
           ls "$A/PlugIns" 2>/dev/null || echo "No extension"; du -sh "$A"; lipo -archs "$A/LinphoneApp"
+      - name: Build of the trial version (ci/deneme.sh)
+        run: |
+          set -o pipefail
+          source ci/deneme.sh functions
+          echo "Phones here: [$(phones)]  Teams here: [$(teams)]"
+          # What Xcode & devicectl answer on a Mac which has them
+          defaults() { python3 -c 'import plistlib,sys; sys.stdout.buffer.write(plistlib.dumps({"IDEProvisioningTeamByIdentifier": {"x": [{"teamID": "ABCDE12345", "teamName": "Ay\u015fe (Personal Team)", "isFreeProvisioningTeam": True}]}}))'; }
+          [ "$(teams)" = "$(printf 'ABCDE12345\tAyşe (Personal Team)')" ]; unset -f defaults
+          prepare . ABCDE12345; git diff --stat; plutil -lint Linphone/Linphone.entitlements; cat Linphone/Linphone.entitlements
+          ! grep -q aps-environment Linphone/Linphone.entitlements
+          xcodebuild build -project LinphoneApp.xcodeproj -scheme Linphone -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM=ABCDE12345 \
+            > build2.log 2>&1 || { grep -E '(error|fatal error):' build2.log | sort -u | head -80; tail -40 build2.log; exit 1; }
+          A=build/dd/Build/Products/Release-iphoneos/LinphoneApp.app; P="/usr/libexec/PlistBuddy $A/Info.plist -c"
+          $P 'Print CFBundleIdentifier'; $P 'Print APP_GROUP_NAME'
+          [ "$($P 'Print CFBundleIdentifier')" = com.rockshotel.myphone.deneme.abcde12345 ]
+          [ "$($P 'Print APP_GROUP_NAME')" = group.com.rockshotel.myphone.deneme.abcde12345 ]

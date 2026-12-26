@@ -6,6 +6,23 @@ FreePBX için kurum içi SIP telefonu / In-house SIP phone for FreePBX.
 - Merkezi rehber: Android sürümündeki `freepbx/module/myphone` kullanılır.
 - Derleme: Xcode 26 ile `LinphoneApp.xcodeproj` açılır. GitHub Actions (`.github/workflows/ios.yml`) simülatörde derler ve sahte bir santralle (`ci/mock_pbx.py`) dener.
 
+## Kendi iPhone'unuzda deneme (ücretsiz)
+
+Apple Developer hesabı olmadan, Mac'e kabloyla bağlı kendi iPhone'unuza kurulur. Bir kez yapılacaklar:
+
+1. Mac'e App Store'dan **Xcode** (26 veya yenisi) kurun, açın ve istediği *iOS* bileşenini yükleyin.
+2. **Xcode → Settings → Accounts → +** ile Apple hesabınızı ekleyin. Şifre yalnızca Xcode'a yazılır.
+3. iPhone'u kabloyla bağlayın, **Güven** deyin. *Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu*'nu açın (iPhone Mac'e bağlanınca görünür).
+4. Mac'te **Terminal**'i açıp şunu yapıştırın:
+
+        curl -fsSL https://raw.githubusercontent.com/Fiberserver/myphone-ios/main/ci/deneme.sh -o ~/myphone-deneme.sh && bash ~/myphone-deneme.sh
+
+5. İlk açılışta *Güvenilmeyen Geliştirici* yazarsa: *Ayarlar → Genel → VPN ve Aygıt Yönetimi → hesabınız → Güven*.
+
+Denenebilenler: giriş, rehber, resimler, giden arama, ses, bekletme, aktarma ve **uygulama ekrandayken** gelen arama.
+Denenemeyen: uygulama kapalıyken veya arka plandayken çalma. Bu, Apple bildirimi ister ve ücretsiz hesaplarda yoktur.
+Uygulama 7 gün sonra açılmaz, aynı komutla yeniden kurulur.
+
 ## Telefonlara kurma (TestFlight)
 
 Mac gerekmez, uygulamayı GitHub derleyip Apple'a gönderir. Bir kez yapılacaklar:
